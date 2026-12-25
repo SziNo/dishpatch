@@ -22,8 +22,8 @@ Work in progress, built phase by phase. Each phase is one or two pull requests.
 | A5a   | the outbox and its relay, the queues, `kitchen-worker`                        | done        |
 | A5b   | `dispatch-worker`, the order board API, one order as one trace                | done        |
 | A6    | live tracking with SignalR and the Valkey backplane                           | done        |
-| A7    | frontend: sign-in, restaurants, menu, cart, checkout, the OpenAPI drift check | in review   |
-| A8    | frontend: live tracking, the order board, the admin area                      | not started |
+| A7    | frontend: sign-in, restaurants, menu, cart, checkout, the OpenAPI drift check | done        |
+| A8    | frontend: live tracking, the order board, the admin area                      | in review   |
 | A9    | fault injection, the load generator, the first incident scenarios             | not started |
 | A10   | the full local stack with observability, the complete CI, measurements        | not started |
 | A11   | the incident catalog, the runbooks, the "Before the platform" list            | not started |

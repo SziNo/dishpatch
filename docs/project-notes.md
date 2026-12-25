@@ -831,3 +831,66 @@ From `vuetify.ts`:
 const sheet = new CSSStyleSheet();
 document.adoptedStyleSheets.push(sheet); // no inline style for the CSP
 ```
+
+## A8: live tracking, the order board, the admin area
+
+### What was built
+
+- **The customer's order page is live**, with the steps still to come shown pale. It says whether it is "Live" or
+  "Updates every few seconds".
+- **The order board** for staff: new orders, the kitchen, waiting for the courier; accept, reject, mark ready.
+- **The admin area**: the overview (orders by status, the queues), restaurants with opening hours and menu, and who works where.
+- **Kind messages** for a 429 and for every payment error.
+
+### Decisions
+
+- **Our own reconnect, not SignalR's**, which gives up when the server cannot finish the start (found in A6). The random
+  delay spreads the browsers of a pod that went away.
+- **Polling is the fallback, and it never stops completely.** Even with a live connection the page reads again every 55 seconds,
+  in case a message was lost.
+- **A page stops asking when the order is finished.**
+- **The board shows "Sent to the kitchen…" after a click**, until the kitchen answers over the queue. After 20 seconds without an
+  answer the buttons come back. Rejected: showing the new status at once, which would be a guess.
+- **"Reject" asks once more**, because the customer's money goes back.
+- **Roles are not given in the app**, only the restaurant of a person. The groups are at the identity provider (decided in A3), and
+  the page says so.
+- **The hidden admin pages are only a convenience.** The API decides who may do what.
+
+### What went wrong, and what it taught
+
+- **The links at the top were hidden on every screen**: the CSS class did not exist. The browser test found it.
+- **"Mark ready" appeared a moment too early**, for an accepted order that is not in preparation yet, and the API refused it.
+  The button now waits for that step.
+- **A click right after the payment waited five seconds.** The command overtook its order in the queue, and was tried again, as
+  planned in A5b. The test's time limit was wrong, not the app.
+- **The first reconnect test proved too little.** It only broke connections that were still opening. A mistake made on purpose got
+  through, so the test now breaks an open one.
+
+### Results
+
+- Browser tests with two people at once: the staff member accepts and marks ready, and the customer sees each step without a reload,
+  up to "Delivered". The same order is followed without WebSockets.
+- Under the strict CSP, WebSockets need nothing more than `connect-src 'self'` in Chromium.
+- Mistakes made on purpose are caught: no reconnect, messages ignored, no faster polling without a connection.
+
+### For the platform
+
+- A 429 may come from the gateway without a JSON body; the app needs only the status.
+- To check there: whether other browsers also take `'self'` for `wss:`. If not, `connect-src` needs `wss://<address>`.
+
+### The code, with its comments
+
+From `live.ts`:
+
+```ts
+/**
+ * Milliseconds until the next try: somewhere in 4 seconds, then 8, 16, and at most 30. When a pod
+ * goes away, all its browsers lose their connection at once; the chance spreads them.
+ */
+```
+
+From `liveData.ts`:
+
+```ts
+wanted = true; // the answer on its way may be older than this change
+```

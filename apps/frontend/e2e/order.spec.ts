@@ -1,40 +1,11 @@
-import { expect, test, type Page } from "@playwright/test";
-
-/** What the browser complains about: a page that breaks the CSP, or a script error. */
-function complaints(page: Page) {
-  const found: string[] = [];
-  page.on("pageerror", (error) => found.push(error.message));
-  page.on("console", (message) => {
-    if (
-      message.type() === "error" &&
-      !message.text().startsWith("Failed to load resource")
-    ) {
-      found.push(message.text());
-    }
-  });
-  return found;
-}
-
-async function openFirstRestaurant(page: Page) {
-  await page.goto("/");
-  await expect(page.locator(".restaurants a").first()).toBeVisible();
-  await page.locator(".restaurants a:not(.closed)").first().click();
-  await expect(
-    page.getByRole("button", { name: /^Add / }).first(),
-  ).toBeEnabled();
-}
-
-async function signIn(page: Page, user: string) {
-  await page.getByLabel("Username or email").fill(user);
-  await page.getByLabel("Password", { exact: true }).fill("dishpatch");
-  await page.getByRole("button", { name: "Sign In" }).click();
-}
+import { expect, test } from "@playwright/test";
+import { complaints, openRestaurant, signIn } from "./people";
 
 test("a customer signs in, orders, and pays with a second card", async ({
   page,
 }) => {
   const found = complaints(page);
-  await openFirstRestaurant(page);
+  await openRestaurant(page, "Example Corner Deli");
   const menu = page.url();
 
   await test.step("the sign-in comes back to the same menu", async () => {

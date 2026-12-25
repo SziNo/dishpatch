@@ -36,3 +36,11 @@ export const statusText: Record<OrderStatus, string> = {
 /** No more steps will come. */
 export const isFinished = (status: OrderStatus) =>
   ["PaymentFailed", "Rejected", "Delivered"].includes(status);
+
+/** "7.80" or "7,8" in cents; null when it is no price. */
+export const parseMoney = (text: string) => {
+  const match = /^(\d{1,4})(?:[.,](\d{1,2}))?$/.exec(text.trim());
+  return match
+    ? Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"))
+    : null;
+};

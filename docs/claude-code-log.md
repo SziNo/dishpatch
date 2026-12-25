@@ -110,3 +110,11 @@ wrong.
 - **Unsure:** whether the frontend should be a CI job of its own. That changes the ruleset, so it is Szino's decision; the
   question is in the pull request.
 - **Not tested here:** signing in and out at the real Cognito.
+
+## A8: live tracking, the order board, the admin area
+
+- **Done alone:** the whole phase.
+- **Went wrong, and found by the browser tests:** the links at the top were hidden everywhere, and "Mark ready" appeared before
+  the API would take it.
+- **Corrected by itself:** the reconnect test let a mistake made on purpose through. It is stronger now.
+- **Not tested here:** Firefox and Safari, and WebSockets through CloudFront.

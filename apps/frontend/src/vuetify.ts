@@ -29,6 +29,7 @@ const vuetify = createVuetify({
     VBtn: { rounded: "lg", variant: "flat" },
     VTextField: { variant: "outlined", color: "primary" },
     VTextarea: { variant: "outlined", color: "primary" },
+    VSelect: { variant: "outlined", color: "primary" },
     VAlert: { variant: "tonal", rounded: "lg" },
   },
 });

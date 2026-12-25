@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { onBeforeUnmount } from "vue";
+import { computed } from "vue";
 import { api, call } from "../api/client";
+import type { OrderStatus } from "../api/schema";
 import ErrorNote from "../components/ErrorNote.vue";
+import LiveMark from "../components/LiveMark.vue";
 import StatusChip from "../components/StatusChip.vue";
 import {
   formatMoment,
@@ -10,24 +12,36 @@ import {
   isFinished,
   statusText,
 } from "../format";
+import { useLiveData } from "../liveData";
 import { useLoad } from "../load";
+import { failureText } from "../messages";
 
 const props = defineProps<{ id: string }>();
 const { data, error, load } = useLoad(() =>
   call(api.GET("/api/orders/{id}", { params: { path: { id: props.id } } })),
 );
 
-const timer = setInterval(() => {
-  if (data.value && isFinished(data.value.status)) {
-    clearInterval(timer);
-  } else {
-    void load();
-  }
-}, 5_000);
-onBeforeUnmount(() => {
-  clearInterval(timer);
+useLiveData(
+  load,
+  (change) => change.orderId === props.id,
+  () => !data.value || !isFinished(data.value.status),
+);
+
+/** The usual way of an order; what is still to come is shown pale. */
+const way: OrderStatus[] = [
+  "Accepted",
+  "Preparing",
+  "Ready",
+  "PickedUp",
+  "OnTheWay",
+  "Delivered",
+];
+const toCome = computed(() => {
+  const order = data.value;
+  return !order || order.status === "Placed" || isFinished(order.status)
+    ? []
+    : way.slice(way.indexOf(order.status) + 1);
 });
-void load();
 </script>
 
 <template>
@@ -41,7 +55,17 @@ void load();
   <template v-if="data">
     <h1 class="mt-4">Your order from {{ data.restaurant.name }}</h1>
     <p class="muted mb-4">{{ formatMoment(data.createdAt) }}</p>
-    <StatusChip :status="data.status" />
+    <div class="d-flex align-center ga-4">
+      <StatusChip :status="data.status" />
+      <LiveMark v-if="!isFinished(data.status)" />
+    </div>
+    <v-alert v-if="data.paymentFailure" type="error" class="mt-4">{{
+      failureText[data.paymentFailure]
+    }}</v-alert>
+    <v-alert v-if="data.status === 'Rejected'" type="info" class="mt-4"
+      >The restaurant could not take this order. You get your money
+      back.</v-alert
+    >
     <div class="order mt-6">
       <v-card>
         <v-card-text>
@@ -52,6 +76,9 @@ void load();
               <time :datetime="step.occurredAt" class="muted">{{
                 formatTime(step.occurredAt)
               }}</time>
+            </li>
+            <li v-for="status in toCome" :key="status" class="to-come">
+              {{ statusText[status] }}
             </li>
           </ol>
         </v-card-text>
@@ -119,6 +146,15 @@ void load();
   bottom: -0.3rem;
   width: 2px;
   background: rgb(var(--v-theme-primary), 0.3);
+}
+
+.to-come {
+  opacity: 0.55;
+}
+
+.to-come::before {
+  background: transparent !important;
+  border: 2px solid rgb(var(--v-theme-primary));
 }
 
 .lines li {

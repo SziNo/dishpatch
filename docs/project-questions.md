@@ -575,3 +575,45 @@ The app goes to its start page: it returns only to its own paths. `//evil.exampl
 as another site.
 
 </details>
+
+## A8: live tracking, the order board, the admin area
+
+1. The live connection works. Why does the page still read the orders every 55 seconds?
+
+<details>
+<summary>Answer</summary>
+
+A message can be lost, for example when Valkey is down for a moment. And the API counts a board as watched only while
+somebody reads it; else the simulation takes the orders over.
+
+</details>
+
+2. A pod with 500 browsers goes away. Why is the first try to reconnect at a random moment?
+
+<details>
+<summary>Answer</summary>
+
+Without that, all 500 would knock on the other pods in the same instant, and again together after each failure.
+
+**The trap:** longer pauses alone do not help, because everybody would still wait equally long.
+
+</details>
+
+3. Staff press "Accept", and the API answers 202. Why does the board not show "Accepted" at once?
+
+<details>
+<summary>Answer</summary>
+
+202 means "taken", not "done". The kitchen decides when it reads the message, and the order may have moved on. The board shows
+the new status when it is stored.
+
+</details>
+
+4. Somebody without the admin role opens `/admin` and changes the JavaScript in their browser to see the page. What do they get?
+
+<details>
+<summary>Answer</summary>
+
+An empty page and a 403 for every request. The check in the browser is a convenience; the API's check is the protection.
+
+</details>

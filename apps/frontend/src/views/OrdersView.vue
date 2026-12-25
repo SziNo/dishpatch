@@ -4,6 +4,7 @@ import { api, call } from "../api/client";
 import ErrorNote from "../components/ErrorNote.vue";
 import StatusChip from "../components/StatusChip.vue";
 import { formatMoment, formatMoney } from "../format";
+import { useLiveData } from "../liveData";
 import { useLoad } from "../load";
 
 const page = ref(1);
@@ -17,7 +18,8 @@ const { data, error, load } = useLoad(() =>
 const pages = computed(() =>
   data.value ? Math.ceil(data.value.total / data.value.pageSize) : 0,
 );
-watch(page, load, { immediate: true });
+const refresh = useLiveData(load);
+watch(page, refresh);
 </script>
 
 <template>
