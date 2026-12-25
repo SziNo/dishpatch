@@ -1,0 +1,10 @@
+# The build context is apps/: only what the .NET images need.
+**/bin/
+**/obj/
+**/TestResults/
+**/tests/
+**/*.md
+**/Dockerfile
+scripts/
+frontend/
+loadgen/
