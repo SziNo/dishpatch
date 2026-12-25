@@ -3,6 +3,7 @@ using Dishpatch.Api.Auth;
 using Dishpatch.Api.Caching;
 using Dishpatch.Api.Commands;
 using Dishpatch.Api.Endpoints;
+using Dishpatch.Api.Faults;
 using Dishpatch.Api.Live;
 using Dishpatch.Api.Orders;
 using Dishpatch.Api.Payments;
@@ -48,6 +49,7 @@ try
     builder.Services.AddHostedService(services => services.GetRequiredService<Valkey>());
     builder.Services.AddSingleton<MenuCache>();
     builder.Services.AddLive(cache);
+    builder.Services.AddApiFaults();
     builder.Services.AddPayments(payment);
     builder.Services.AddScoped<CartStore>();
     builder.Services.AddScoped<Checkout>();
@@ -77,6 +79,7 @@ try
 
     var app = builder.Build();
     app.UseDishpatchDefaults();
+    app.UseApiFaults();
     app.UseAuthentication();
     app.UseAuthorization();
 

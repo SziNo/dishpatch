@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Text.Json;
+using Dishpatch.Shared.Faults;
 using Dishpatch.Shared.Http;
 using Dishpatch.Shared.Logging;
 using Dishpatch.Shared.Management;
@@ -35,6 +36,13 @@ public static class DishpatchDefaults
         var settings = ServiceSettings.Read(serviceName, builder.Configuration);
         var services = builder.Services;
         services.AddSingleton(settings);
+
+        var reader = new SettingsReader(builder.Configuration);
+        services.AddSingleton(FaultSettings.Read(reader, serviceName));
+        reader.ThrowIfInvalid();
+        services.AddSingleton<FaultSwitch>();
+        services.AddHostedService(provider => provider.GetRequiredService<FaultSwitch>());
+        services.AddHostedService<MemoryLeak>();
 
         // The framework's own chatter stays at warnings: the request log says it better.
         var frameworkLevel = settings.LogLevel > LogLevel.Warning ? settings.LogLevel : LogLevel.Warning;

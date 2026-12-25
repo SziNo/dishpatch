@@ -1,0 +1,98 @@
+using System.Diagnostics;
+using System.Net;
+
+namespace Dishpatch.Api.Tests;
+
+/// <summary>Each fault of the API: it does what its name says, and it goes away again.</summary>
+public sealed class FaultTests(ApiFixture fixture, DemoDatabase demo) : OrderTestBase(fixture, demo), IDisposable
+{
+    private readonly FaultFolder _faults = new();
+
+    public void Dispose() => _faults.Dispose();
+
+    [Fact]
+    public async Task Slow_queries_a_bypassed_cache_and_busy_threads()
+    {
+        await using var api = await Serve();
+        var menu = $"/api/restaurants/{Open[0].Id}/menu";
+        await Fixture.Json(menu, api: api);
+        await Fixture.Json(menu, api: api);
+        var hits = await Hits();
+        Assert.NotEqual(0, hits);
+
+        await _faults.Switch(api, "cache.disabled");
+        await Fixture.Json(menu, api: api);
+        // /metrics may repeat its last answer for a short time, so the first look can be too early.
+        await Eventually.True(async () => await api.Metric("dishpatch_cache_operations_total", "result=\"bypassed\"") == 1);
+        Assert.Equal(hits, await Hits());
+
+        await _faults.Switch(api, "db.slow-query", """, "delayMs": 900""");
+        Assert.InRange(await Seconds(api, "/api/restaurants"), 0.85, 10);
+        Assert.InRange(await Seconds(api, "/api/version"), 0, 0.8);
+
+        await _faults.Switch(api, "cpu.burn", """, "delayMs": 3000""");
+        var used = await Cpu();
+        Assert.InRange(await Seconds(api, "/api/version"), 2.9, 20);
+        Assert.InRange(await Cpu() - used, 1, 20); // less than 3: a busy machine shares its processors
+
+        // Each waiting request keeps a thread, so 60 of them need 60. Requests that only wait would share a few.
+        await _faults.Switch(api, "threadpool.starvation", """, "delayMs": 1000""");
+        Assert.All(await Task.WhenAll(Enumerable.Range(0, 60).Select(_ => Seconds(api, "/api/version"))), took => Assert.InRange(took, 0.95, 30));
+        Assert.InRange(await api.Metric("dotnet_thread_pool_thread_count"), 40, 200);
+
+        await _faults.Off(api, "threadpool.starvation");
+        Assert.InRange(await Seconds(api, "/api/version"), 0, 0.8);
+
+        Task<double> Hits() => api.Metric("dishpatch_cache_operations_total", "result=\"hit\"");
+        async Task<double> Cpu() => await api.Metric("dotnet_process_cpu_time_seconds_total", "cpu_mode=\"user\"");
+    }
+
+    [Fact]
+    public async Task A_leaking_pool_runs_dry_and_comes_back()
+    {
+        await using var api = await Serve(("DISHPATCH_DB_MAX_POOL_SIZE", "5"));
+
+        await _faults.Switch(api, "db.pool-leak", """, "perMinute": 600""");
+        await Eventually.True(async () => await Status(api.Management, "/readyz") == HttpStatusCode.ServiceUnavailable);
+        Assert.Equal(HttpStatusCode.InternalServerError, await Status(api.Http, "/api/restaurants"));
+        Assert.Equal(HttpStatusCode.OK, await Status(api.Management, "/healthz"));
+
+        await _faults.Off(api, "db.pool-leak");
+        await Eventually.True(async () => await Status(api.Management, "/readyz") == HttpStatusCode.OK);
+        Assert.Equal(HttpStatusCode.OK, await Status(api.Http, "/api/restaurants"));
+    }
+
+    [Fact]
+    public async Task Memory_grows_and_live_connections_are_cut()
+    {
+        await using var api = await Serve();
+        await using var client = new LiveClient(api.Http.BaseAddress!.ToString(), NewCustomer);
+        await client.Start();
+        await Eventually.True(() => client.Ready == 1);
+        var before = await Memory();
+
+        await _faults.Switch(api, "memory.leak", """, "perMinute": 6000""");
+        await Eventually.True(async () => await Memory() > before + 100_000_000);
+
+        await _faults.Switch(api, "signalr.drop", """, "share": 1, "perMinute": 120""");
+        await Eventually.True(() => client.Ready >= 3);
+
+        Task<double> Memory() => api.Metric("dotnet_process_memory_working_set_bytes");
+    }
+
+    private Task<ServiceProcess> Serve(params (string Name, string Value)[] changes) =>
+        Serve("http://127.0.0.1:1", [.. _faults.Settings.Select(setting => (setting.Key, setting.Value)), .. changes]);
+
+    private static async Task<HttpStatusCode> Status(HttpClient client, string path)
+    {
+        using var response = await client.GetAsync(path, Cancel);
+        return response.StatusCode;
+    }
+
+    private static async Task<double> Seconds(ServiceProcess api, string path)
+    {
+        var start = Stopwatch.GetTimestamp();
+        Assert.Equal(HttpStatusCode.OK, await Status(api.Http, path));
+        return Stopwatch.GetElapsedTime(start).TotalSeconds;
+    }
+}

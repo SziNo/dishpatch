@@ -631,3 +631,39 @@ merge.
 **The trap:** forgetting the second step. A job that is not required can be red, and auto-merge still merges.
 
 </details>
+
+## A9a: faults on purpose
+
+1. `cpu.burn` and `threadpool.starvation` both make every request slow. How do you tell them apart from the metrics?
+
+<details>
+<summary>Answer</summary>
+
+By the CPU. A burning request uses it; a blocked thread uses nothing. With starvation the thread count grows, and work waits in the
+pool's queue.
+
+**The trap:** "slow, so it needs more CPU". With starvation a bigger machine changes almost nothing.
+
+</details>
+
+2. Somebody writes `"payment.latncy"` into the fault file while the services run. What happens?
+
+<details>
+<summary>Answer</summary>
+
+Nothing changes: the faults that were on stay on. Every service writes one error line that names the wrong word. If a pod **starts**
+with this file, it stops with exit code 1.
+
+**The trap:** so the same mistake is harmless for the running pods and stops the new ones. A rollout would show it.
+
+</details>
+
+3. Why is there no `POST /faults` endpoint? It would be much faster than a commit.
+
+<details>
+<summary>Answer</summary>
+
+An endpoint that breaks the system is a gift to an attacker. And the investigation should find the cause in git, as "the last
+change", like with a real mistake.
+
+</details>

@@ -6,9 +6,11 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="xunit.v3" />
+    <Using Include="Dishpatch.Testing" />
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../../../shared/tests/Dishpatch.Testing/Dishpatch.Testing.csproj" />
     <ProjectReference Include="../../src/Dishpatch.PaymentProvider/Dishpatch.PaymentProvider.csproj" />
   </ItemGroup>
 </Project>

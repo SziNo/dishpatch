@@ -2,11 +2,13 @@ using Dishpatch.Data;
 using Dishpatch.Data.Model;
 using Dishpatch.Messaging;
 using Dishpatch.Messaging.Messages;
+using Dishpatch.Shared.Faults;
 
 namespace Dishpatch.DispatchWorker;
 
 /// <summary>The simulated couriers on their way.</summary>
-internal sealed partial class Couriers(IServiceScopeFactory scopes, SimulationSpeed speed, TimeProvider time, ILogger<Couriers> logger)
+internal sealed partial class Couriers(
+    IServiceScopeFactory scopes, SimulationSpeed speed, FaultSwitch faults, TimeProvider time, ILogger<Couriers> logger)
     : SimulationLoop<Delivery>(scopes, time, logger)
 {
     /// <summary>Between the restaurant's counter and the road.</summary>
@@ -14,6 +16,12 @@ internal sealed partial class Couriers(IServiceScopeFactory scopes, SimulationSp
 
     protected override void Advance(DishpatchDbContext database, Delivery work, DateTimeOffset now)
     {
+        if (work.Status == DeliveryStatus.OnTheWay && faults.Active(FaultCatalog.DispatchStuck) is not null)
+        {
+            work.NextStepAt = now + TimeSpan.FromSeconds(5); // when the fault is over, the courier arrives
+            return;
+        }
+
         (work.Status, var status, work.NextStepAt) = work.Status switch
         {
             DeliveryStatus.Assigned => (DeliveryStatus.PickedUp, OrderStatus.PickedUp, now + speed.Around(LeaveSeconds)),

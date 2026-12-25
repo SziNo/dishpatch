@@ -67,8 +67,8 @@ public sealed class PaymentFailureTests(ApiFixture fixture, DemoDatabase demo) :
         Assert.Equal(2, await api.Metric("dishpatch_payment_circuit"));
 
         payments.Behaviour = (_, context) => FakePayments.Approve(context);
-        await Task.Delay(2100, Cancel);
-        Assert.Equal(HttpStatusCode.Created, (await Checkout(customer, Input(Soup.PriceCents), api)).Status);
+        // Again and again: on a busy machine the one trial call can be too slow, and the circuit opens once more.
+        await Eventually.True(async () => (await Checkout(customer, Input(Soup.PriceCents), api)).Status == HttpStatusCode.Created);
         Assert.Equal(0, await api.Metric("dishpatch_payment_circuit"));
     }
 

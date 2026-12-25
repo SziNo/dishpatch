@@ -1,0 +1,74 @@
+namespace Dishpatch.Shared.Faults;
+
+/// <summary>The faults of all the services. One file can hold them for all, so each service knows every name.</summary>
+public static class FaultCatalog
+{
+    public const string PaymentLatency = "payment.latency";
+    public const string PaymentErrors = "payment.errors";
+    public const string PaymentDown = "payment.down";
+    public const string SlowQuery = "db.slow-query";
+    public const string PoolLeak = "db.pool-leak";
+    public const string CacheDisabled = "cache.disabled";
+    public const string MemoryLeak = "memory.leak";
+    public const string CpuBurn = "cpu.burn";
+    public const string ThreadPoolStarvation = "threadpool.starvation";
+    public const string KitchenPoison = "kitchen.poison";
+    public const string KitchenSlow = "kitchen.slow";
+    public const string DispatchStuck = "dispatch.stuck";
+    public const string SignalRDrop = "signalr.drop";
+
+    private const string Api = "dishpatch-api";
+    private const string Payment = "dishpatch-payment-provider";
+    private const string Kitchen = "dishpatch-kitchen-worker";
+    private const string Dispatch = "dishpatch-dispatch-worker";
+
+    /// <summary>
+    /// Where each one lives, and its settings with their defaults: these are also the only settings it takes.
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, Entry> All = new Dictionary<string, Entry>
+    {
+        [PaymentLatency] = new(Payment, new() { Share = 1, DelayMs = 8000 }),
+        [PaymentErrors] = new(Payment, new() { Share = 1 }),
+        [PaymentDown] = new(Payment, new()),
+        [SlowQuery] = new(Api, new() { Share = 1, DelayMs = 5000 }),
+        [PoolLeak] = new(Api, new() { PerMinute = 30 }),
+        [CacheDisabled] = new(Api, new()),
+        [MemoryLeak] = new(Api, new() { PerMinute = 60, Service = Api }),
+        [CpuBurn] = new(Api, new() { Share = 1, DelayMs = 200 }),
+        [ThreadPoolStarvation] = new(Api, new() { Share = 1, DelayMs = 2000 }),
+        [KitchenPoison] = new(Kitchen, new() { DishId = Guid.Empty }),
+        [KitchenSlow] = new(Kitchen, new() { Share = 1, DelayMs = 20_000 }),
+        [DispatchStuck] = new(Dispatch, new()),
+        [SignalRDrop] = new(Api, new() { Share = 0.5, PerMinute = 6 }),
+    };
+
+    internal static readonly string[] Services = [Api, Payment, Kitchen, Dispatch];
+
+    internal sealed record Entry(string Service, Fault Defaults);
+}
+
+/// <summary>One fault that is switched on. A setting that the fault does not have is null.</summary>
+public sealed record Fault
+{
+    /// <summary>From 0 to 1: which part of the calls (or connections) it hits.</summary>
+    public double? Share { get; init; }
+
+    public int? DelayMs { get; init; }
+
+    /// <summary>How fast it grows, or how often it comes: connections, megabytes or rounds in a minute.</summary>
+    public int? PerMinute { get; init; }
+
+    /// <summary>The dish that a kitchen cannot cook.</summary>
+    public Guid? DishId { get; init; }
+
+    /// <summary>For the one fault that every service can have.</summary>
+    public string? Service { get; init; }
+
+    public TimeSpan Delay => TimeSpan.FromMilliseconds(DelayMs ?? 0);
+
+    /// <summary>For the log. Numbers and ids from the configuration, nothing a user typed.</summary>
+    public override string ToString() => string.Join(", ", new (string Name, object? Value)[]
+    {
+        ("share", Share), ("delayMs", DelayMs), ("perMinute", PerMinute), ("dishId", DishId), ("service", Service),
+    }.Where(setting => setting.Value is not null).Select(setting => FormattableString.Invariant($"{setting.Name} {setting.Value}")));
+}

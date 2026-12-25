@@ -24,6 +24,7 @@ try
 
     var app = builder.Build();
     app.UseDishpatchDefaults();
+    app.UsePaymentFaults();
     app.MapPayments();
 
     await app.RunAsync();

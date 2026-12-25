@@ -22,6 +22,12 @@ x-queues: &queues
   AWS_ACCESS_KEY_ID: local-only
   AWS_SECRET_ACCESS_KEY: local-only
 
+# Failures on purpose (shared/README.md). Off, unless DISHPATCH_FAULTS_ENABLED=true; the folder is mounted, not the file,
+# so that a change is seen in the containers.
+x-faults: &faults
+  DISHPATCH_FAULTS_ENABLED: ${DISHPATCH_FAULTS_ENABLED:-false}
+  DISHPATCH_FAULTS_FILE: /faults/faults.json
+
 x-hardened: &hardened
   read_only: true
   tmpfs: [/tmp]
@@ -145,6 +151,9 @@ services:
     build:
       context: .
       dockerfile: payment-provider/Dockerfile
+    environment: *faults
+    volumes:
+      - ${DISHPATCH_FAULTS_FOLDER:-./faults}:/faults:ro
 
   kitchen-worker:
     <<: *hardened
@@ -156,10 +165,12 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
-      <<: [*database, *queues]
+      <<: [*database, *queues, *faults]
       DISHPATCH_DB_PASSWORD: kitchen-local-only
       DISHPATCH_SIMULATION_SPEED: ${DISHPATCH_SIMULATION_SPEED:-1}
       DISHPATCH_STAFF_WAIT_SECONDS: ${DISHPATCH_STAFF_WAIT_SECONDS:-120}
+    volumes:
+      - ${DISHPATCH_FAULTS_FOLDER:-./faults}:/faults:ro
 
   dispatch-worker:
     <<: *hardened
@@ -171,9 +182,11 @@ services:
       seed: # the couriers
         condition: service_completed_successfully
     environment:
-      <<: [*database, *queues]
+      <<: [*database, *queues, *faults]
       DISHPATCH_DB_PASSWORD: dispatch-local-only
       DISHPATCH_SIMULATION_SPEED: ${DISHPATCH_SIMULATION_SPEED:-1}
+    volumes:
+      - ${DISHPATCH_FAULTS_FOLDER:-./faults}:/faults:ro
 
   api:
     <<: *hardened
@@ -183,7 +196,7 @@ services:
       seed:
         condition: service_completed_successfully
     environment:
-      <<: [*database, *queues]
+      <<: [*database, *queues, *faults]
       DISHPATCH_DB_PASSWORD: api-local-only
       DISHPATCH_AUTH_ISSUER: http://localhost:8180/realms/dishpatch
       DISHPATCH_AUTH_METADATA_URL: http://keycloak:8080/realms/dishpatch/.well-known/openid-configuration
@@ -193,6 +206,8 @@ services:
       DISHPATCH_CACHE_TLS: Disable # local only, as for the database
       DISHPATCH_CACHE_PASSWORD: valkey-local-only
       DISHPATCH_PAYMENT_URL: http://payment-provider:8080
+    volumes:
+      - ${DISHPATCH_FAULTS_FOLDER:-./faults}:/faults:ro
     ports:
       - 127.0.0.1:8080:8080
       - 127.0.0.1:8081:8081
