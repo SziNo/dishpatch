@@ -23,6 +23,32 @@ namespace Dishpatch.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Dishpatch.Data.Model.CartItem", b =>
+                {
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<Guid>("DishId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("dish_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.HasKey("CustomerId", "DishId")
+                        .HasName("pk_cart_items");
+
+                    b.HasIndex("DishId")
+                        .HasDatabaseName("ix_cart_items_dish_id");
+
+                    b.ToTable("cart_items", "dishpatch", t =>
+                        {
+                            t.HasCheckConstraint("ck_cart_items_quantity", "quantity BETWEEN 1 AND 99");
+                        });
+                });
+
             modelBuilder.Entity("Dishpatch.Data.Model.Courier", b =>
                 {
                     b.Property<Guid>("Id")
@@ -192,6 +218,10 @@ namespace Dishpatch.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid>("CheckoutId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("checkout_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -210,6 +240,16 @@ namespace Dishpatch.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("note");
+
+                    b.Property<string>("PaymentFailure")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("payment_failure");
+
+                    b.Property<string>("PaymentId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("payment_id");
 
                     b.Property<Guid>("RestaurantId")
                         .HasColumnType("uuid")
@@ -232,6 +272,10 @@ namespace Dishpatch.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_orders");
 
+                    b.HasIndex("CustomerId", "CheckoutId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_orders_customer_id_checkout_id");
+
                     b.HasIndex("CustomerId", "CreatedAt")
                         .HasDatabaseName("ix_orders_customer_id_created_at");
 
@@ -240,6 +284,8 @@ namespace Dishpatch.Data.Migrations
 
                     b.ToTable("orders", "dishpatch", t =>
                         {
+                            t.HasCheckConstraint("ck_orders_payment_failure", "payment_failure IN ('declined', 'insufficient_funds', 'timeout', 'unavailable')");
+
                             t.HasCheckConstraint("ck_orders_status", "status IN ('placed', 'payment_failed', 'paid', 'rejected', 'accepted', 'preparing', 'ready', 'picked_up', 'on_the_way', 'delivered')");
 
                             t.HasCheckConstraint("ck_orders_total", "total_cents >= 0");
@@ -432,6 +478,23 @@ namespace Dishpatch.Data.Migrations
                         .HasDatabaseName("ix_users_subject");
 
                     b.ToTable("users", "dishpatch");
+                });
+
+            modelBuilder.Entity("Dishpatch.Data.Model.CartItem", b =>
+                {
+                    b.HasOne("Dishpatch.Data.Model.User", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_cart_items_users_customer_id");
+
+                    b.HasOne("Dishpatch.Data.Model.Dish", null)
+                        .WithMany()
+                        .HasForeignKey("DishId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_cart_items_dishes_dish_id");
                 });
 
             modelBuilder.Entity("Dishpatch.Data.Model.Dish", b =>

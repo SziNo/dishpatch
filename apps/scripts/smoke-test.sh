@@ -98,6 +98,7 @@ if [[ "$service" == dishpatch-api ]]; then
     -e DISHPATCH_AUTH_ISSUER=https://idp.example.com -e DISHPATCH_AUTH_AUDIENCE=dishpatch-api
     -e DISHPATCH_AUTH_CLIENT_ID=dishpatch-web
     -e "DISHPATCH_CACHE_HOST=$valkey" -e DISHPATCH_CACHE_PASSWORD=smoke-VALKEY
+    -e DISHPATCH_PAYMENT_URL=http://payments.example.com
     -e SSL_CERT_FILE=/certs/ca.crt) # this run's CA in the place of the public ones
   owner=("${database[@]}" -e DISHPATCH_DB_TLS_CA_FILE=/certs/ca.crt -e DISHPATCH_DB_OWNER_PASSWORD=smoke-OWNER)
   check "migrate ends with 0" docker run --rm "${hardened[@]}" "${owner[@]}" "$image" migrate
@@ -134,6 +135,11 @@ if [[ "$service" == dishpatch-api ]]; then
   if [[ -n "$expected_commit" ]]; then
     check "the commit is $expected_commit" test "$(jq -r .commit <<<"$version")" = "$expected_commit"
   fi
+fi
+
+if [[ "$service" == dishpatch-payment-provider ]]; then
+  check "it authorizes a payment" test 201 = "$(status "$http/v1/authorizations" -H 'Content-Type: application/json' \
+    -H 'Idempotency-Key: 00000000-0000-4000-8000-000000000001' -d '{"amountCents":100,"card":"valid"}')"
 fi
 
 started=$(date +%s)

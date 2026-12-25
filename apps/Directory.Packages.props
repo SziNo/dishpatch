@@ -27,6 +27,9 @@
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
   </ItemGroup>
+  <ItemGroup Label="Payment">
+    <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.11.1" />
+  </ItemGroup>
   <ItemGroup Label="Cache">
     <PackageVersion Include="StackExchange.Redis" Version="3.6.0" />
   </ItemGroup>

@@ -17,7 +17,8 @@ public sealed class VersionTests : IDisposable
         .UseSetting("DISHPATCH_AUTH_AUDIENCE", "dishpatch-api")
         .UseSetting("DISHPATCH_AUTH_CLIENT_ID", "dishpatch-web")
         .UseSetting("DISHPATCH_CACHE_HOST", "127.0.0.1")
-        .UseSetting("DISHPATCH_CACHE_PORT", "1"));
+        .UseSetting("DISHPATCH_CACHE_PORT", "1")
+        .UseSetting("DISHPATCH_PAYMENT_URL", "http://127.0.0.1:1"));
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 

@@ -3,7 +3,7 @@
 # own project name, so the data of the developer's stack is not touched; the ports are the same, so
 # that stack must be stopped.
 #
-# Usage: scripts/compose-check.sh        (needs the image dishpatch-api:local)
+# Usage: scripts/compose-check.sh        (needs the images of scripts/build-images.sh)
 set -euo pipefail
 
 compose=(docker compose --project-name dishpatch-check --file "$(dirname "$0")/../compose.yaml")
@@ -42,5 +42,20 @@ for round in first second; do
     exit 1
   fi
   echo "PASS  the API reads Keycloak's keys, and both name the same issuer"
+
+  # One real order: the sign-in, the cart, the payment.
+  api() { curl -sS --max-time 10 -H "Authorization: Bearer $token" -H 'Content-Type: application/json' "$@"; }
+  token=$("$(dirname "$0")/sign-in.sh" customer-1)
+  restaurant=$(curl -fsS --max-time 5 http://127.0.0.1:8080/api/restaurants | jq -r '[.[] | select(.open)][0].id')
+  dish=$(curl -fsS --max-time 5 "http://127.0.0.1:8080/api/restaurants/$restaurant/menu" | jq -r '.categories[0].dishes[0].id')
+  total=$(api -X PUT "http://127.0.0.1:8080/api/cart/items/$dish" -d '{"quantity":2}' | jq .totalCents)
+  order=$(api http://127.0.0.1:8080/api/orders -d "{\"checkoutId\":\"$(cat /proc/sys/kernel/random/uuid)\",
+    \"expectedTotalCents\":$total,\"deliveryAddress\":\"Example Street 1\",\"note\":\"\",\"card\":\"Valid\"}")
+  if [[ "$(jq -r .status <<<"$order")" != Paid ]]; then
+    "${compose[@]}" logs --no-color api payment-provider
+    echo "FAIL  the order: $order"
+    exit 1
+  fi
+  echo "PASS  customer-1 signed in, ordered and paid"
   "${compose[@]}" down --timeout 10 >/dev/null 2>&1 # the volume stays
 done

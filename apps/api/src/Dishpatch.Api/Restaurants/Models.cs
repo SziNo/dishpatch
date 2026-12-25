@@ -34,6 +34,8 @@ public sealed record MenuSection(Guid Id, string Name, int Position, IReadOnlyLi
 
 public sealed record MenuDish(Guid Id, string Name, string Description, int PriceCents, bool Available, int Position);
 
+public sealed record RestaurantName(Guid Id, string Name);
+
 public sealed record NewId(Guid Id);
 
 // What an admin sends.

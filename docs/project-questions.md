@@ -325,3 +325,54 @@ Saturday 01:00: yes, that is still Friday's evening. Friday 01:00: no, that woul
 Valkey is away: the result is `error`. Valkey answers but has nothing (restarted, or full and evicting): the result is `miss`.
 
 </details>
+
+## A4b: the cart, the checkout, the payment
+
+1. The provider takes 2 seconds for every answer. Does `api` run out of database connections?
+
+<details>
+<summary>Answer</summary>
+
+No. The connection goes back to the pool before the call and is taken again after it.
+
+**The trap:** "slow payments, so the pool is full". It would be true if the call ran inside the transaction.
+
+</details>
+
+2. A customer clicks "pay" twice. What stops the second payment? Name both protections.
+
+<details>
+<summary>Answer</summary>
+
+The `checkoutId` finds the same order, and the provider gets the same idempotency key.
+
+</details>
+
+3. The payment timed out, but the provider had said yes. Did the customer lose money?
+
+<details>
+<summary>Answer</summary>
+
+No. The money is only reserved. Nobody captures it, so the reservation expires.
+
+</details>
+
+4. Why does the circuit breaker sit inside the retries, and not around them?
+
+<details>
+<summary>Answer</summary>
+
+So that it sees every single call. Around the retries it would see one failure where there were three, and would open much
+later.
+
+</details>
+
+5. `dishpatch_payment_attempts_total` rises quickly, while the number of orders stays the same. What is happening?
+
+<details>
+<summary>Answer</summary>
+
+Retries: the provider fails or is slow, and each order makes up to three calls. This extra load can also keep a weak
+provider down; the circuit breaker stops it.
+
+</details>

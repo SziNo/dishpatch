@@ -8,4 +8,8 @@
     <Project Path="api/src/Dishpatch.Api/Dishpatch.Api.csproj" />
     <Project Path="api/tests/Dishpatch.Api.Tests/Dishpatch.Api.Tests.csproj" />
   </Folder>
+  <Folder Name="/payment-provider/">
+    <Project Path="payment-provider/src/Dishpatch.PaymentProvider/Dishpatch.PaymentProvider.csproj" />
+    <Project Path="payment-provider/tests/Dishpatch.PaymentProvider.Tests/Dishpatch.PaymentProvider.Tests.csproj" />
+  </Folder>
 </Solution>

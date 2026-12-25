@@ -1,4 +1,5 @@
 using Dishpatch.Api.Auth;
+using Dishpatch.Api.Restaurants;
 using Dishpatch.Data;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -12,7 +13,7 @@ namespace Dishpatch.Api.Endpoints;
 /// </summary>
 internal static class BoardEndpoints
 {
-    public sealed record Board(AccountEndpoints.RestaurantName Restaurant, bool AcceptingOrders);
+    public sealed record Board(RestaurantName Restaurant, bool AcceptingOrders);
 
     public static void MapBoard(this RouteGroupBuilder api)
     {
@@ -35,7 +36,7 @@ internal static class BoardEndpoints
         return TypedResults.Ok(await database.Restaurants
             .Where(restaurant => restaurant.Id == restaurantId)
             .Select(restaurant => new Board(
-                new AccountEndpoints.RestaurantName(restaurant.Id, restaurant.Name), restaurant.AcceptingOrders))
+                new RestaurantName(restaurant.Id, restaurant.Name), restaurant.AcceptingOrders))
             .SingleAsync(cancel));
     }
 }

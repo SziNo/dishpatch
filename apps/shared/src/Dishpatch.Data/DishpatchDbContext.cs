@@ -1,7 +1,6 @@
 using Dishpatch.Data.Model;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
-using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
 
@@ -25,13 +24,16 @@ public sealed class DishpatchDbContext(DbContextOptions<DishpatchDbContext> opti
 
     public DbSet<Order> Orders => Set<Order>();
 
+    public DbSet<CartItem> CartItems => Set<CartItem>();
+
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     public DbSet<Courier> Couriers => Set<Courier>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
-        configurationBuilder.Properties<OrderStatus>().HaveConversion<StatusConverter>().HaveMaxLength(20);
+        configurationBuilder.Properties<OrderStatus>().HaveConversion<EnumText.Converter<OrderStatus>>().HaveMaxLength(20);
+        configurationBuilder.Properties<PaymentFailure>().HaveConversion<EnumText.Converter<PaymentFailure>>().HaveMaxLength(20);
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -82,9 +84,12 @@ public sealed class DishpatchDbContext(DbContextOptions<DishpatchDbContext> opti
         {
             order.ToTable("orders", table =>
             {
-                table.HasCheckConstraint("ck_orders_status", StatusConverter.CheckSql);
+                table.HasCheckConstraint("ck_orders_status", EnumText.CheckSql<OrderStatus>("status"));
+                table.HasCheckConstraint("ck_orders_payment_failure", EnumText.CheckSql<PaymentFailure>("payment_failure"));
                 table.HasCheckConstraint("ck_orders_total", "total_cents >= 0");
             });
+            order.Property(o => o.PaymentId).HasMaxLength(100);
+            order.HasIndex(o => new { o.CustomerId, o.CheckoutId }).IsUnique();
             order.Property(o => o.DeliveryAddress).HasMaxLength(200);
             order.Property(o => o.Note).HasMaxLength(500);
             order.HasOne<User>().WithMany().HasForeignKey(o => o.CustomerId).OnDelete(DeleteBehavior.Restrict);
@@ -108,8 +113,17 @@ public sealed class DishpatchDbContext(DbContextOptions<DishpatchDbContext> opti
         });
         modelBuilder.Entity<OrderEvent>(step =>
         {
-            step.ToTable("order_events", table => table.HasCheckConstraint("ck_order_events_status", StatusConverter.CheckSql));
+            step.ToTable("order_events", table => table.HasCheckConstraint("ck_order_events_status", EnumText.CheckSql<OrderStatus>("status")));
             step.HasKey(e => new { e.OrderId, e.Status });
+        });
+
+        modelBuilder.Entity<CartItem>(item =>
+        {
+            item.ToTable("cart_items", table => table.HasCheckConstraint("ck_cart_items_quantity", "quantity BETWEEN 1 AND 99"));
+            item.HasKey(i => new { i.CustomerId, i.DishId });
+            item.HasOne<User>().WithMany().HasForeignKey(i => i.CustomerId);
+            // A dish that leaves the menu leaves the carts too.
+            item.HasOne<Dish>().WithMany().HasForeignKey(i => i.DishId);
         });
 
         modelBuilder.Entity<OutboxMessage>(message =>
@@ -140,33 +154,6 @@ public sealed class DishpatchDbContext(DbContextOptions<DishpatchDbContext> opti
                 table.HasCheckConstraint("ck_couriers_delivery_seconds", "delivery_seconds > 0"));
             courier.Property(c => c.Name).HasMaxLength(100);
         });
-    }
-
-    /// <summary>A status is stored as text ("on_the_way"): readable in SQL, and safe when the enum's order changes.</summary>
-    private sealed class StatusConverter() : ValueConverter<OrderStatus, string>(
-        status => ToText(status),
-        text => FromText(text))
-    {
-        public static string CheckSql { get; } =
-            $"status IN ({string.Join(", ", Enum.GetValues<OrderStatus>().Select(status => $"'{ToText(status)}'"))})";
-
-        private static string ToText(OrderStatus status) => status switch
-        {
-            OrderStatus.Placed => "placed",
-            OrderStatus.PaymentFailed => "payment_failed",
-            OrderStatus.Paid => "paid",
-            OrderStatus.Rejected => "rejected",
-            OrderStatus.Accepted => "accepted",
-            OrderStatus.Preparing => "preparing",
-            OrderStatus.Ready => "ready",
-            OrderStatus.PickedUp => "picked_up",
-            OrderStatus.OnTheWay => "on_the_way",
-            OrderStatus.Delivered => "delivered",
-            _ => throw new ArgumentOutOfRangeException(nameof(status)),
-        };
-
-        private static OrderStatus FromText(string text) =>
-            Enum.GetValues<OrderStatus>().First(status => ToText(status) == text);
     }
 }
 
