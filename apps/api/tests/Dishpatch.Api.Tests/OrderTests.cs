@@ -127,7 +127,7 @@ public sealed class OrderTests(ApiFixture fixture, DemoDatabase demo) : OrderTes
         // A dish that an admin takes off the menu for today: one nobody else uses in the tests.
         using (await Fixture.Send("DELETE", "/api/cart", customer))
         {
-            var dish = Open[1].Categories[0].Dishes[0];
+            var dish = Open[^1].Categories[^1].Dishes[^1]; // it stays switched off, so no other test may order it
             await Put(customer, dish.Id, 1);
             using var off = await Fixture.Send("PUT", $"/api/admin/dishes/{dish.Id}", Fixture.DemoToken("admin", "admin"), new
             {

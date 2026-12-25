@@ -30,15 +30,15 @@ public sealed class FaultTests(ApiFixture fixture, DemoDatabase demo) : OrderTes
         Assert.InRange(await Seconds(api, "/api/restaurants"), 0.85, 10);
         Assert.InRange(await Seconds(api, "/api/version"), 0, 0.8);
 
-        await _faults.Switch(api, "cpu.burn", """, "delayMs": 900""");
+        await _faults.Switch(api, "cpu.burn", """, "delayMs": 3000""");
         var used = await Cpu();
-        Assert.InRange(await Seconds(api, "/api/version"), 0.85, 10);
-        Assert.InRange(await Cpu() - used, 0.7, 10);
+        Assert.InRange(await Seconds(api, "/api/version"), 2.9, 20);
+        Assert.InRange(await Cpu() - used, 1, 20); // less than 3: a busy machine shares its processors
 
-        await _faults.Switch(api, "threadpool.starvation", """, "delayMs": 900""");
-        used = await Cpu();
-        Assert.InRange(await Seconds(api, "/api/version"), 0.85, 10);
-        Assert.InRange(await Cpu() - used, 0, 0.6); // it only waits
+        // Each waiting request keeps a thread, so 60 of them need 60. Requests that only wait would share a few.
+        await _faults.Switch(api, "threadpool.starvation", """, "delayMs": 1000""");
+        Assert.All(await Task.WhenAll(Enumerable.Range(0, 60).Select(_ => Seconds(api, "/api/version"))), took => Assert.InRange(took, 0.95, 30));
+        Assert.InRange(await api.Metric("dotnet_thread_pool_thread_count"), 40, 200);
 
         await _faults.Off(api, "threadpool.starvation");
         Assert.InRange(await Seconds(api, "/api/version"), 0, 0.8);

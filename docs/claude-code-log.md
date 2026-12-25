@@ -130,4 +130,8 @@ wrong.
 - **Done alone:** the whole part, the names of the settings too.
 - **Went wrong:** the first test helper could not turn the link, because `File.Move` follows it. It uses `mv -T` now.
 - **Went wrong:** a test read `/metrics` too early: the exporter repeats its last answer for a short time.
+- **Went wrong:** the CI was red once: a test expected more processor time than GitHub's busy machine gave. The tests
+  for the processor and the threads do not depend on the speed of the machine now, and neither does an older test of the circuit.
+- **Went wrong, and is older than this phase:** two tests used the same dish, and one of them switched it off. The new tests changed the
+  order, so it came to light.
 - **Unsure:** the size of the defaults (8 seconds, 60 MB a minute). The measured incidents will show whether they are good.
