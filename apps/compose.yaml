@@ -196,5 +196,18 @@ services:
       - 127.0.0.1:8080:8080
       - 127.0.0.1:8081:8081
 
+  # The browser of scripts/browser-check.sh; "up" does not start it. The version is the one of
+  # @playwright/test in frontend/package.json.
+  browser:
+    profiles: [browser]
+    image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
+    # The addresses are the developer's: localhost:5173 is the only one that Keycloak lets sign in.
+    network_mode: host
+    ipc: host
+    working_dir: /frontend
+    volumes:
+      - ./frontend:/frontend
+    command: [npm, run, e2e]
+
 volumes:
   postgres-data:

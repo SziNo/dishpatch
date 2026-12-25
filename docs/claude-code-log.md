@@ -101,3 +101,12 @@ wrong.
 - **A small difference from the brief:** the fallback without WebSockets is the REST API, not another SignalR transport.
 - **Went wrong, and found by a test:** SignalR's automatic reconnect gives up when the server cannot set a connection up.
 - **Not tested here:** WebSockets through the real CloudFront and gateway. It is on the list for the platform.
+
+## A7: the frontend's frame
+
+- **Done alone:** the whole phase, the look of the pages too.
+- **Went wrong, and found by the browser check:** under the strict CSP Vuetify's colours were gone. Solved without a weaker CSP.
+- **Went wrong:** the first browser run failed because the machine has no libraries for Chromium. The browser is a container now.
+- **Unsure:** whether the frontend should be a CI job of its own. That changes the ruleset, so it is Szino's decision; the
+  question is in the pull request.
+- **Not tested here:** signing in and out at the real Cognito.

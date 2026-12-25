@@ -21,8 +21,8 @@ Work in progress, built phase by phase. Each phase is one or two pull requests.
 | A4b   | cart, checkout, `payment-provider`, the resilient payment call                | done        |
 | A5a   | the outbox and its relay, the queues, `kitchen-worker`                        | done        |
 | A5b   | `dispatch-worker`, the order board API, one order as one trace                | done        |
-| A6    | live tracking with SignalR and the Valkey backplane                           | in review   |
-| A7    | frontend: sign-in, restaurants, menu, cart, checkout, the OpenAPI drift check | not started |
+| A6    | live tracking with SignalR and the Valkey backplane                           | done        |
+| A7    | frontend: sign-in, restaurants, menu, cart, checkout, the OpenAPI drift check | in review   |
 | A8    | frontend: live tracking, the order board, the admin area                      | not started |
 | A9    | fault injection, the load generator, the first incident scenarios             | not started |
 | A10   | the full local stack with observability, the complete CI, measurements        | not started |
@@ -60,11 +60,16 @@ docker compose --file apps/compose.yaml down # add --volumes to delete the data 
 ```
 
 Keycloak is on http://localhost:8180 with demo users: `customer-1` to `customer-5`, `staff-bistro` and one more for every
-restaurant, and `admin`. The password of each is `dishpatch`. They can sign in once the frontend exists (A7).
+restaurant, and `admin`. The password of each is `dishpatch`. The frontend:
+
+```bash
+cd apps/frontend && npm ci && npm run dev    # http://localhost:5173
+```
 
 ## Documentation
 
 - [`apps/api/README.md`](apps/api/README.md): the API: endpoints, tests, the image.
+- [`apps/frontend/README.md`](apps/frontend/README.md): the Vue app: checks, generated types, the CSP.
 - [`apps/shared/README.md`](apps/shared/README.md): settings, logs, metrics, health checks and messages of every service.
 - [`apps/kitchen-worker/README.md`](apps/kitchen-worker/README.md),
   [`apps/dispatch-worker/README.md`](apps/dispatch-worker/README.md) and

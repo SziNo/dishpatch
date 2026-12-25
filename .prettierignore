@@ -5,3 +5,5 @@
 
 # Made by a test, which also compares it byte for byte.
 apps/keycloak/dishpatch-realm.json
+apps/api/openapi.json
+apps/frontend/src/api/schema.d.ts

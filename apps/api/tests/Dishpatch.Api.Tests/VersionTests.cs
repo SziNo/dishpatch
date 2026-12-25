@@ -47,5 +47,29 @@ public sealed class VersionTests : IDisposable
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
     }
 
+    /// <summary>
+    /// The frontend's types are made from this file. After a change of the API:
+    /// DISHPATCH_UPDATE_FILES=1 dotnet test --project api/tests/Dishpatch.Api.Tests --filter-method '*openapi_file*'
+    /// </summary>
+    [Fact]
+    public async Task The_openapi_file_describes_this_api()
+    {
+        await using var development = _factory.WithWebHostBuilder(host => host.UseSetting("environment", "Development"));
+        using var client = development.CreateClient();
+        var expected = (await client.GetStringAsync("/openapi/v1.json", Cancel)).ReplaceLineEndings("\n") + "\n";
+        var file = Path.Combine(Repository.Apps, "api/openapi.json");
+        if (Environment.GetEnvironmentVariable("DISHPATCH_UPDATE_FILES") == "1")
+        {
+            await File.WriteAllTextAsync(file, expected, Cancel);
+        }
+
+        Assert.Equal(expected, await File.ReadAllTextAsync(file, Cancel));
+
+        await using var production = _factory.WithWebHostBuilder(host => host.UseSetting("environment", "Production"));
+        using var outside = production.CreateClient();
+        using var hidden = await outside.GetAsync("/openapi/v1.json", Cancel);
+        Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
+    }
+
     public void Dispose() => _factory.Dispose();
 }

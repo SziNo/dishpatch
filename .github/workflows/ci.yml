@@ -67,6 +67,21 @@ jobs:
       # An empty folder on a cache miss: the build then downloads what it needs.
       - name: The NuGet folder exists
         run: mkdir -p ~/.nuget/packages
+      # In this job because the browser check needs the packages too, and because a job of its own would
+      # be a new required check. No package cache: npm ci takes seconds.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Frontend (generated types, lint, type check, tests, build)
+        working-directory: apps/frontend
+        run: |
+          npm ci
+          npm run types:check
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
       # Built from a copy of apps/ alone, the way the platform repository takes it over: a file
       # that needs something outside apps/ fails here.
       - name: Copy apps/ out of the repository
@@ -87,6 +102,9 @@ jobs:
       # The whole local stack with these images, one real order, and a second start.
       - name: Compose check
         run: apps/scripts/compose-check.sh
+      # The production build of the frontend under the strict CSP, in a real browser.
+      - name: Browser check
+        run: apps/scripts/browser-check.sh
 
   lint:
     name: lint
