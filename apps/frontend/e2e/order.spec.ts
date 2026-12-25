@@ -63,3 +63,16 @@ test("a page that needs a sign-in asks for it, and opens afterwards", async ({
   await expect(page).toHaveURL("/orders?from=mail");
   await expect(page.getByRole("heading", { name: "My orders" })).toBeVisible();
 });
+
+test("without the identity provider there is a message, not an empty page", async ({
+  page,
+}) => {
+  await page.route(/8180/, (route) => route.abort());
+  await page.goto("/orders?from=mail");
+  await expect(page.getByText("sign-in is not available")).toBeVisible();
+
+  await page.unroute(/8180/);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await signIn(page, "customer-3");
+  await expect(page).toHaveURL("/orders?from=mail");
+});

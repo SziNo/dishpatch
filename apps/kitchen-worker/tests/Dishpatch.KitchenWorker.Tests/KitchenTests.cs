@@ -90,6 +90,16 @@ public sealed class KitchenTests(DemoDatabase demo) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_wait_for_the_staff_is_a_setting()
+    {
+        await Serve(speed: 2, staffWait: 0); // with the default it would be a minute for each step
+        var order = Guid.NewGuid();
+        await _queues.Send("kitchen", "order.paid", Paid(order, staffed: true));
+
+        await _queues.Receive("dispatch", Of(order), 1, seconds: 40);
+    }
+
+    [Fact]
     public async Task Three_workers_never_do_a_step_twice()
     {
         await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => Serve(speed: 1000)));
@@ -199,7 +209,7 @@ public sealed class KitchenTests(DemoDatabase demo) : IAsyncLifetime
 
     private Task<List<string>> Sql(string sql) => demo.Database.Query("dishpatch_kitchen", sql, Cancel);
 
-    private async Task<ServiceProcess> Serve(int speed = 100, string? kitchenUrl = null)
+    private async Task<ServiceProcess> Serve(int speed = 100, string? kitchenUrl = null, int? staffWait = null)
     {
         var settings = demo.Database.Settings("DISHPATCH_DB_PASSWORD", "dishpatch_kitchen");
         foreach (var (name, value) in _queues.Settings("kitchen", "dispatch", "status"))
@@ -208,6 +218,7 @@ public sealed class KitchenTests(DemoDatabase demo) : IAsyncLifetime
         }
 
         settings["DISHPATCH_SIMULATION_SPEED"] = $"{speed}";
+        settings["DISHPATCH_STAFF_WAIT_SECONDS"] = $"{staffWait}";
         settings["DISHPATCH_QUEUE_KITCHEN_URL"] = kitchenUrl ?? _queues.Url("kitchen");
         var worker = await ServiceProcess.Serve(Repository.KitchenWorker, settings, Cancel);
         _workers.Add(worker);

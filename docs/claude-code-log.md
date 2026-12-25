@@ -118,3 +118,9 @@ wrong.
   the API would take it.
 - **Corrected by itself:** the reconnect test let a mistake made on purpose through. It is stronger now.
 - **Not tested here:** Firefox and Safari, and WebSockets through CloudFront.
+
+## Between A8 and A9
+
+- **Decided by Szino:** a CI job for the frontend, and the wait for the staff as a setting.
+- **Corrected by itself:** needless code in the frontend, written on a wrong guess about the API's answers.
+- **Went wrong, and was worth it:** a red browser check showed an empty page when the identity provider is away. Fixed.

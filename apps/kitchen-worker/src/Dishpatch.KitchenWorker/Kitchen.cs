@@ -2,6 +2,7 @@ using Dishpatch.Data;
 using Dishpatch.Data.Model;
 using Dishpatch.Messaging;
 using Dishpatch.Messaging.Messages;
+using Dishpatch.Shared.Settings;
 
 namespace Dishpatch.KitchenWorker;
 
@@ -18,8 +19,15 @@ internal sealed class Kitchen(IServiceScopeFactory scopes, Tickets tickets, Time
         });
 }
 
+/// <summary>How much longer the simulation waits when people are at the board. If they forget an order, it still goes on.</summary>
+internal sealed record StaffWait(int Seconds)
+{
+    public static StaffWait Read(SettingsReader reader) =>
+        new(reader.WholeNumber("DISHPATCH_STAFF_WAIT_SECONDS", 120, 0, 3600));
+}
+
 /// <summary>A ticket's step, whoever made it: the simulation or a member of staff.</summary>
-internal sealed partial class Tickets(SimulationSpeed speed, ILogger<Tickets> logger)
+internal sealed partial class Tickets(SimulationSpeed speed, StaffWait staff, ILogger<Tickets> logger)
 {
     /// <summary>Until somebody in the restaurant looks at the order.</summary>
     private const int AcceptSeconds = 3;
@@ -27,10 +35,7 @@ internal sealed partial class Tickets(SimulationSpeed speed, ILogger<Tickets> lo
     /// <summary>Between "accepted" and the first pan on the stove.</summary>
     private const int StartSeconds = 2;
 
-    /// <summary>How much longer the simulation waits when people are at the board. If they forget an order, it still goes on.</summary>
-    private const int StaffSeconds = 120;
-
-    public TimeSpan UntilAccepted(bool staffed) => speed.Around(AcceptSeconds + (staffed ? StaffSeconds : 0));
+    public TimeSpan UntilAccepted(bool staffed) => speed.Around(AcceptSeconds + (staffed ? staff.Seconds : 0));
 
     public void Move(DishpatchDbContext database, KitchenTicket ticket, DateTimeOffset now, TicketStatus next)
     {
@@ -39,7 +44,7 @@ internal sealed partial class Tickets(SimulationSpeed speed, ILogger<Tickets> lo
         (var status, ticket.NextStepAt) = next switch
         {
             TicketStatus.Accepted => (OrderStatus.Accepted, now + speed.Around(StartSeconds)),
-            TicketStatus.Preparing => (OrderStatus.Preparing, now + speed.Around(ticket.PreparationSeconds + (ticket.Staffed ? StaffSeconds : 0))),
+            TicketStatus.Preparing => (OrderStatus.Preparing, now + speed.Around(ticket.PreparationSeconds + (ticket.Staffed ? staff.Seconds : 0))),
             TicketStatus.Ready => (OrderStatus.Ready, (DateTimeOffset?)null),
             TicketStatus.Rejected => (OrderStatus.Rejected, null),
             _ => throw new ArgumentOutOfRangeException(nameof(next)),

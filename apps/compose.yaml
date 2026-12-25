@@ -159,6 +159,7 @@ services:
       <<: [*database, *queues]
       DISHPATCH_DB_PASSWORD: kitchen-local-only
       DISHPATCH_SIMULATION_SPEED: ${DISHPATCH_SIMULATION_SPEED:-1}
+      DISHPATCH_STAFF_WAIT_SECONDS: ${DISHPATCH_STAFF_WAIT_SECONDS:-120}
 
   dispatch-worker:
     <<: *hardened
