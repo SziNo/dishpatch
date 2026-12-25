@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Dishpatch.Data;
 using Dishpatch.Data.Model;
 using Dishpatch.Messaging;
@@ -46,6 +47,20 @@ internal sealed class StatusMessages(DishpatchDbContext database, TimeProvider t
         }
 
         order.UpdatedAt = time.GetUtcNow();
+        var settle = change.Status == OrderStatus.Rejected ? SettlementAction.Refund : SettlementAction.Capture;
+        if (!await database.Settlements.AnyAsync(settlement => settlement.OrderId == order.Id, cancel))
+        {
+            // Whichever step of the workers comes first: they arrive in any order.
+            database.Add(new PaymentSettlement
+            {
+                OrderId = order.Id,
+                Action = settle,
+                NextTryAt = order.UpdatedAt,
+                TraceParent = Activity.Current?.Id,
+                CreatedAt = order.UpdatedAt,
+            });
+        }
+
         await database.SaveChangesAsync(cancel);
         await transaction.CommitAsync(cancel);
         OrderMetrics.Reached(_logger, order.Id, change.Status);

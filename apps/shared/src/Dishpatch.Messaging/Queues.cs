@@ -17,7 +17,7 @@ public sealed record QueueInfo(string Name, string Url, string? DeadLetterUrl)
     /// <summary>Which queue a type of message goes to.</summary>
     internal static string For(string messageType) => messageType switch
     {
-        OrderPaid.Type => Kitchen,
+        OrderPaid.Type or KitchenCommand.Type => Kitchen,
         OrderReady.Type => Dispatch,
         OrderStatusChanged.Type => Status,
         _ => throw new ArgumentOutOfRangeException(nameof(messageType)),
@@ -38,13 +38,20 @@ public sealed record QueueInfo(string Name, string Url, string? DeadLetterUrl)
 /// <summary>The queues one service uses.</summary>
 /// <param name="Consumes">The one it reads.</param>
 /// <param name="Sends">The ones it writes to.</param>
+/// <param name="Watches">The ones whose depth it measures.</param>
 /// <param name="RetrySeconds">The wait after the first failure of a message; it doubles after each one.</param>
-public sealed record QueueSettings(QueueInfo Consumes, IReadOnlyList<QueueInfo> Sends, int RetrySeconds)
+public sealed record QueueSettings(QueueInfo Consumes, IReadOnlyList<QueueInfo> Sends, IReadOnlyList<QueueInfo> Watches, int RetrySeconds)
 {
-    public static QueueSettings Read(SettingsReader reader, string consumes, params string[] sends) => new(
-        QueueInfo.Read(reader, consumes),
-        [.. sends.Select(name => QueueInfo.Read(reader, name))],
-        reader.WholeNumber("DISHPATCH_QUEUE_RETRY_SECONDS", 5, 0, 300));
+    /// <param name="watches">Besides the one it reads.</param>
+    public static QueueSettings Read(SettingsReader reader, string consumes, string[] sends, params string[] watches)
+    {
+        var queues = sends.Union(watches).Append(consumes).ToDictionary(name => name, name => QueueInfo.Read(reader, name));
+        return new QueueSettings(
+            queues[consumes],
+            [.. sends.Select(name => queues[name])],
+            [.. watches.Append(consumes).Select(name => queues[name])],
+            reader.WholeNumber("DISHPATCH_QUEUE_RETRY_SECONDS", 5, 0, 300));
+    }
 
     /// <summary>
     /// The endpoint and the region come from the queue's URL, so they cannot contradict it, and the

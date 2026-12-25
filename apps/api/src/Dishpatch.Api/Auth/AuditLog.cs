@@ -9,6 +9,6 @@ internal sealed partial class AuditLog(ILoggerFactory loggers, CurrentUser curre
     public async Task Write(string action, Guid targetId, CancellationToken cancel) =>
         Changed(_logger, action, targetId, (await current.Get(cancel)).Id);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "{Action} {TargetId} by {AdminUserId}")]
-    private static partial void Changed(ILogger logger, string action, Guid targetId, Guid adminUserId);
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Action} {TargetId} by {ActorId}")]
+    private static partial void Changed(ILogger logger, string action, Guid targetId, Guid actorId);
 }

@@ -96,7 +96,7 @@ public sealed class TestQueues : IAsyncLifetime
     }
 
     /// <summary>Takes messages out of a queue until enough have come, or fails after the time given.</summary>
-    public async Task<List<(string Type, JsonElement Body, string TraceParent)>> Receive(string queue, Func<JsonElement, bool> wanted, int count, int seconds = 20)
+    public async Task<List<(string Type, JsonElement Body, string TraceParent)>> Receive(string queue, Func<JsonElement, bool> wanted, int count, int seconds = 40)
     {
         var found = new List<(string, JsonElement, string)>();
         var end = DateTime.UtcNow.AddSeconds(seconds);

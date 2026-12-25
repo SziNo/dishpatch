@@ -83,6 +83,7 @@ jobs:
           apps/scripts/smoke-test.sh dishpatch-api:local dishpatch-api "${GIT_COMMIT::7}"
           apps/scripts/smoke-test.sh dishpatch-payment-provider:local dishpatch-payment-provider
           apps/scripts/smoke-test.sh dishpatch-kitchen-worker:local dishpatch-kitchen-worker
+          apps/scripts/smoke-test.sh dishpatch-dispatch-worker:local dishpatch-dispatch-worker
       # The whole local stack with these images, one real order, and a second start.
       - name: Compose check
         run: apps/scripts/compose-check.sh

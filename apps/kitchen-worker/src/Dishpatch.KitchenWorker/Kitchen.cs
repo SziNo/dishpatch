@@ -1,70 +1,56 @@
-using System.Diagnostics;
 using Dishpatch.Data;
 using Dishpatch.Data.Model;
 using Dishpatch.Messaging;
 using Dishpatch.Messaging.Messages;
-using Microsoft.EntityFrameworkCore;
 
 namespace Dishpatch.KitchenWorker;
 
-/// <summary>
-/// The simulated kitchens: takes the tickets whose time has come and moves each one step on. The new
-/// step and the messages about it are one transaction.
-/// </summary>
-internal sealed partial class Kitchen(IServiceScopeFactory scopes, SimulationSpeed speed, TimeProvider time, ILogger<Kitchen> logger)
-    : PollingLoop(TimeSpan.FromMilliseconds(250), logger)
+/// <summary>The simulated kitchens: they do what nobody did on the order board.</summary>
+internal sealed class Kitchen(IServiceScopeFactory scopes, Tickets tickets, TimeProvider time, ILogger<Kitchen> logger)
+    : SimulationLoop<KitchenTicket>(scopes, time, logger)
 {
-    private const int BatchSize = 20;
+    protected override void Advance(DishpatchDbContext database, KitchenTicket work, DateTimeOffset now) =>
+        tickets.Move(database, work, now, work.Status switch
+        {
+            TicketStatus.Waiting => TicketStatus.Accepted,
+            TicketStatus.Accepted => TicketStatus.Preparing,
+            _ => TicketStatus.Ready,
+        });
+}
+
+/// <summary>A ticket's step, whoever made it: the simulation or a member of staff.</summary>
+internal sealed partial class Tickets(SimulationSpeed speed, ILogger<Tickets> logger)
+{
+    /// <summary>Until somebody in the restaurant looks at the order.</summary>
+    private const int AcceptSeconds = 3;
 
     /// <summary>Between "accepted" and the first pan on the stove.</summary>
     private const int StartSeconds = 2;
 
-    protected override async Task<bool> RunOnce(CancellationToken stopping)
+    /// <summary>How much longer the simulation waits when people are at the board. If they forget an order, it still goes on.</summary>
+    private const int StaffSeconds = 120;
+
+    public TimeSpan UntilAccepted(bool staffed) => speed.Around(AcceptSeconds + (staffed ? StaffSeconds : 0));
+
+    public void Move(DishpatchDbContext database, KitchenTicket ticket, DateTimeOffset now, TicketStatus next)
     {
-        await using var scope = scopes.CreateAsyncScope();
-        var database = scope.ServiceProvider.GetRequiredService<DishpatchDbContext>();
-        await using var transaction = await database.Database.BeginTransactionAsync(stopping);
-        var now = time.GetUtcNow();
-        // Tickets that another worker is just moving are skipped, not waited for.
-        var tickets = await database.KitchenTickets
-            .FromSql(
-                $"""
-                SELECT * FROM kitchen.tickets WHERE next_step_at <= {now}
-                ORDER BY next_step_at LIMIT {BatchSize} FOR UPDATE SKIP LOCKED
-                """)
-            .ToListAsync(stopping);
-        if (tickets.Count == 0)
-        {
-            return false;
-        }
-
-        foreach (var ticket in tickets)
-        {
-            using var span = MessagingTelemetry.Start("kitchen step", ActivityKind.Internal, ticket.TraceParent);
-            Advance(ticket, database, now);
-            span.SetTag("dishpatch.ticket.status", EnumText.Of(ticket.Status));
-            Moved(logger, ticket.OrderId, EnumText.Of(ticket.Status));
-        }
-
-        await database.SaveChangesAsync(CancellationToken.None);
-        await transaction.CommitAsync(CancellationToken.None);
-        return tickets.Count == BatchSize;
-    }
-
-    private void Advance(KitchenTicket ticket, DishpatchDbContext database, DateTimeOffset now)
-    {
-        (ticket.Status, var status, ticket.NextStepAt) = ticket.Status switch
-        {
-            TicketStatus.Waiting => (TicketStatus.Accepted, OrderStatus.Accepted, now + speed.Around(StartSeconds)),
-            TicketStatus.Accepted => (TicketStatus.Preparing, OrderStatus.Preparing, now + speed.Around(ticket.PreparationSeconds)),
-            _ => (TicketStatus.Ready, OrderStatus.Ready, (DateTimeOffset?)null),
-        };
+        ticket.Status = next;
         ticket.UpdatedAt = now;
+        (var status, ticket.NextStepAt) = next switch
+        {
+            TicketStatus.Accepted => (OrderStatus.Accepted, now + speed.Around(StartSeconds)),
+            TicketStatus.Preparing => (OrderStatus.Preparing, now + speed.Around(ticket.PreparationSeconds + (ticket.Staffed ? StaffSeconds : 0))),
+            TicketStatus.Ready => (OrderStatus.Ready, (DateTimeOffset?)null),
+            TicketStatus.Rejected => (OrderStatus.Rejected, null),
+            _ => throw new ArgumentOutOfRangeException(nameof(next)),
+        };
         database.AddMessage<KitchenOutboxMessage>(OrderStatusChanged.Type, new OrderStatusChanged(ticket.OrderId, status, now), now);
-        if (ticket.Status == TicketStatus.Ready)
+        if (next == TicketStatus.Ready)
         {
             database.AddMessage<KitchenOutboxMessage>(OrderReady.Type, new OrderReady(ticket.OrderId), now);
         }
+
+        Moved(logger, ticket.OrderId, EnumText.Of(next));
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The kitchen's ticket for order {OrderId} is {TicketStatus}")]

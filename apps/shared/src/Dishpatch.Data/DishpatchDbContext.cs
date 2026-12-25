@@ -1,6 +1,7 @@
 using Dishpatch.Data.Model;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Npgsql;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
 
@@ -22,7 +23,11 @@ public sealed class DishpatchDbContext(DbContextOptions<DishpatchDbContext> opti
 
     public DbSet<CartItem> CartItems => Set<CartItem>();
 
+    public DbSet<PaymentSettlement> Settlements => Set<PaymentSettlement>();
+
     public DbSet<KitchenTicket> KitchenTickets => Set<KitchenTicket>();
+
+    public DbSet<Delivery> Deliveries => Set<Delivery>();
 
     public DbSet<Courier> Couriers => Set<Courier>();
 
@@ -30,6 +35,8 @@ public sealed class DishpatchDbContext(DbContextOptions<DishpatchDbContext> opti
     {
         configurationBuilder.Properties<OrderStatus>().HaveConversion<EnumText.Converter<OrderStatus>>().HaveMaxLength(20);
         configurationBuilder.Properties<TicketStatus>().HaveConversion<EnumText.Converter<TicketStatus>>().HaveMaxLength(20);
+        configurationBuilder.Properties<DeliveryStatus>().HaveConversion<EnumText.Converter<DeliveryStatus>>().HaveMaxLength(20);
+        configurationBuilder.Properties<SettlementAction>().HaveConversion<EnumText.Converter<SettlementAction>>().HaveMaxLength(20);
         configurationBuilder.Properties<PaymentFailure>().HaveConversion<EnumText.Converter<PaymentFailure>>().HaveMaxLength(20);
     }
 
@@ -94,6 +101,9 @@ public sealed class DishpatchDbContext(DbContextOptions<DishpatchDbContext> opti
             // "My orders", newest first; and the order board: one restaurant, by status.
             order.HasIndex(o => new { o.CustomerId, o.CreatedAt });
             order.HasIndex(o => new { o.RestaurantId, o.Status });
+            // The admin's overview of a day; and the abandoned orders.
+            order.HasIndex(o => o.CreatedAt);
+            order.HasIndex(o => o.CreatedAt, "placed").HasFilter("status = 'placed'").HasDatabaseName("ix_orders_placed");
             order.HasMany(o => o.Lines).WithOne().HasForeignKey(l => l.OrderId);
             order.HasMany(o => o.Events).WithOne().HasForeignKey(e => e.OrderId);
         });
@@ -131,11 +141,23 @@ public sealed class DishpatchDbContext(DbContextOptions<DishpatchDbContext> opti
         {
             ticket.ToTable("tickets", DatabaseSchemas.Kitchen, table =>
                 table.HasCheckConstraint("ck_tickets_status", EnumText.CheckSql<TicketStatus>("status")));
-            ticket.HasKey(t => t.OrderId);
-            ticket.Property(t => t.OrderId).ValueGeneratedNever();
-            ticket.Property(t => t.TraceParent).HasMaxLength(55);
-            // The kitchen only looks for tickets with a next step, so the index stays small.
-            ticket.HasIndex(t => t.NextStepAt).HasFilter("next_step_at IS NOT NULL");
+            MapWork(ticket);
+        });
+        modelBuilder.Entity<Delivery>(delivery =>
+        {
+            delivery.ToTable("deliveries", DatabaseSchemas.Dispatch, table =>
+                table.HasCheckConstraint("ck_deliveries_status", EnumText.CheckSql<DeliveryStatus>("status")));
+            MapWork(delivery);
+            delivery.HasOne<Courier>().WithMany().HasForeignKey(d => d.CourierId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<PaymentSettlement>(settlement =>
+        {
+            settlement.ToTable("payment_settlements", table =>
+                table.HasCheckConstraint("ck_payment_settlements_action", EnumText.CheckSql<SettlementAction>("action")));
+            settlement.HasKey(s => s.OrderId);
+            settlement.HasOne<Order>().WithOne().HasForeignKey<PaymentSettlement>(s => s.OrderId);
+            settlement.Property(s => s.TraceParent).HasMaxLength(55);
+            settlement.HasIndex(s => s.NextTryAt).HasFilter("next_try_at IS NOT NULL");
         });
 
         modelBuilder.Entity<Courier>(courier =>
@@ -145,6 +167,16 @@ public sealed class DishpatchDbContext(DbContextOptions<DishpatchDbContext> opti
             courier.Property(c => c.Name).HasMaxLength(100);
         });
     }
+    private static void MapWork<TWork>(EntityTypeBuilder<TWork> work)
+        where TWork : SimulatedWork
+    {
+        work.HasKey(w => w.OrderId);
+        work.Property(w => w.OrderId).ValueGeneratedNever();
+        work.Property(w => w.TraceParent).HasMaxLength(55);
+        // The worker only looks for rows with a next step, so the index stays small.
+        work.HasIndex(w => w.NextStepAt).HasFilter("next_step_at IS NOT NULL");
+    }
+
     private static void MapOutbox<TMessage>(ModelBuilder modelBuilder, string schema)
         where TMessage : OutboxMessage => modelBuilder.Entity<TMessage>(message =>
         {

@@ -20,6 +20,7 @@ public sealed class VersionTests : IDisposable
         .UseSetting("DISHPATCH_CACHE_PORT", "1")
         .UseSetting("DISHPATCH_PAYMENT_URL", "http://127.0.0.1:1")
         .UseSetting("DISHPATCH_QUEUE_KITCHEN_URL", "http://127.0.0.1:1/000000000000/dishpatch-kitchen")
+        .UseSetting("DISHPATCH_QUEUE_DISPATCH_URL", "http://127.0.0.1:1/000000000000/dishpatch-dispatch")
         .UseSetting("DISHPATCH_QUEUE_STATUS_URL", "http://127.0.0.1:1/000000000000/dishpatch-status"));
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;

@@ -86,3 +86,11 @@ wrong.
 - **Went wrong, and found by a test:** a stopping worker took messages with it; the timeline trusted the clocks.
 - **Went wrong in the tests:** two of three mistakes made on purpose were not caught at first; free ports were given out twice.
 - **Unsure:** whether the real SQS also loses a cut-off receive for 30 seconds. It is on the list for the platform.
+
+## A5b: the couriers, the order board, the end of the payment
+
+- **Done alone:** the whole phase.
+- **Unsure, went on with a default:** how long the simulation waits for people at the order board (120 seconds).
+- **Went wrong in CI:** a test gave a worker 10 seconds, and CI was slower. The same failure came up locally with 14 copies of the
+  test on two cores: no message was lost, only the time was short. The test now has room, and still catches the mistake.
+- **Corrected by itself:** the capture's test could not fail at first, because the quick retries hid the failure.

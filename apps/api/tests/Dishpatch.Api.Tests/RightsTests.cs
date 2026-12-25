@@ -34,9 +34,11 @@ public sealed class RightsTests(DemoDatabase demo)
             dishpatch_api dishpatch.order_lines INSERT,SELECT
             dishpatch_api dishpatch.orders INSERT,SELECT,UPDATE
             dishpatch_api dishpatch.outbox_messages DELETE,INSERT,SELECT,UPDATE
+            dishpatch_api dishpatch.payment_settlements INSERT,SELECT,UPDATE
             dishpatch_api dishpatch.restaurants INSERT,SELECT,UPDATE
             dishpatch_api dishpatch.users INSERT,SELECT,UPDATE
             dishpatch_dispatch dispatch.couriers SELECT
+            dishpatch_dispatch dispatch.deliveries INSERT,SELECT,UPDATE
             dishpatch_dispatch dispatch.outbox_messages DELETE,INSERT,SELECT,UPDATE
             dishpatch_kitchen kitchen.outbox_messages DELETE,INSERT,SELECT,UPDATE
             dishpatch_kitchen kitchen.tickets INSERT,SELECT,UPDATE

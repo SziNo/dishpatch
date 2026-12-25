@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
 
 namespace Dishpatch.Flow.Tests;
 
@@ -39,23 +40,77 @@ public sealed class FlowTests(DemoDatabase demo) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task An_order_goes_through_the_kitchen_in_one_trace()
+    public async Task An_order_goes_to_the_door_in_one_trace()
     {
-        var kitchen = await Kitchen();
+        var (kitchen, dispatch) = (await Kitchen(), await Dispatch());
+        _payments.SettlementStatus = call => call <= 3 ? Results.StatusCode(500) : Results.Ok();
         var (customer, order) = await Order();
 
-        await Reaches(customer, order, "Ready");
+        await Reaches(customer, order, "Delivered");
 
-        Assert.Equal(["Placed", "Paid", "Accepted", "Preparing", "Ready"], await Timeline(customer, order));
+        Assert.Equal(
+            ["Placed", "Paid", "Accepted", "Preparing", "Ready", "PickedUp", "OnTheWay", "Delivered"], await Timeline(customer, order));
+        await Eventually.True(async () => await _api.Metric("dishpatch_payment_settlements_total", "action=\"capture\",result=\"ok\"") == 1);
+        // The first try and its two quick retries failed; the next try came 5 seconds later.
+        Assert.Equal(Enumerable.Repeat("capture", 4), _payments.Settlements.Select(call => call.Action));
+        Assert.All(_payments.Settlements, call => Assert.StartsWith($"00-{TraceId}-", call.TraceParent, StringComparison.Ordinal));
         Assert.Equal(1, await _api.Metric("dishpatch_order_time_to_status_seconds_count", "status=\"accepted\""));
-        foreach (var service in new[] { _api, kitchen })
+        foreach (var service in new[] { _api, kitchen, dispatch })
         {
             var lines = service.Output.Split('\n').Where(line => line.Contains($"{order}", StringComparison.Ordinal)).ToList();
             Assert.NotEmpty(lines);
             Assert.All(lines, line => Assert.Contains($"\"trace_id\":\"{TraceId}\"", line, StringComparison.Ordinal));
         }
 
-        Assert.DoesNotContain("Typed", _api.Output + kitchen.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Typed", _api.Output + kitchen.Output + dispatch.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Staff_say_no_and_the_money_goes_back()
+    {
+        await Kitchen(speed: 2); // the simulation would wait a minute for the staff
+        var row = (await demo.Database.Query(
+            "dishpatch_api",
+            """
+            SELECT u.subject || ' ' || r.id FROM dishpatch.users u JOIN dishpatch.restaurants r ON r.id = u.restaurant_id
+            WHERE r.accepting_orders AND 7 = (SELECT count(*) FROM dishpatch.opening_hours h WHERE h.restaurant_id = r.id AND h.opens = h.closes)
+            LIMIT 1
+            """,
+            Cancel))[0].Split(' ');
+        var staff = _issuer.Token(row[0], ["staff"]);
+        await Get(staff, "/api/board/orders"); // from now on somebody watches the board
+
+        var (customer, order) = await Order(Guid.Parse(row[1]));
+        var seen = Assert.Single((await Get(staff, "/api/board/orders")).EnumerateArray().ToList(), o => o.GetProperty("id").GetGuid() == order);
+        Assert.Equal("Typed note", seen.GetProperty("note").GetString());
+        Assert.DoesNotContain("Typed Street", seen.GetRawText(), StringComparison.Ordinal);
+        await Send(staff, HttpMethod.Post, $"/api/board/orders/{order}/reject", null);
+
+        await Reaches(customer, order, "Rejected");
+        await Eventually.True(() => _payments.Settlements.Count == 1);
+        Assert.Equal("refund", _payments.Settlements.Single().Action);
+        Assert.DoesNotContain((await Get(staff, "/api/board/orders")).EnumerateArray(), o => o.GetProperty("id").GetGuid() == order);
+    }
+
+    [Fact]
+    public async Task An_admin_sees_the_orders_and_the_queues_of_workers_that_are_down()
+    {
+        await Order(); // no kitchen is running
+        var admin = _issuer.Token(Guid.NewGuid().ToString(), ["admin"]);
+        JsonElement overview = default;
+
+        await Eventually.True(async () =>
+        {
+            overview = await Get(admin, "/api/admin/overview");
+            return overview.GetProperty("queues").EnumerateArray().Any(queue =>
+                queue.GetProperty("queue").GetString() == "kitchen" && queue.GetProperty("waiting").GetInt32() == 1);
+        });
+
+        Assert.Equal(3, overview.GetProperty("queues").GetArrayLength());
+        Assert.All(overview.GetProperty("queues").EnumerateArray(), queue => Assert.Equal(0, queue.GetProperty("deadLetters").GetInt32()));
+        var paid = overview.GetProperty("statuses").EnumerateArray().Single(s => s.GetProperty("status").GetString() == "Paid");
+        Assert.InRange(paid.GetProperty("orders").GetInt32(), 1, int.MaxValue);
+        Assert.Equal(1, await _api.Metric("dishpatch_queue_messages", "queue=\"kitchen\",state=\"visible\""));
     }
 
     [Fact]
@@ -131,10 +186,10 @@ public sealed class FlowTests(DemoDatabase demo) : IAsyncLifetime
         Assert.Equal("Placed", (await Get(customer, $"/api/orders/{young}")).GetProperty("status").GetString());
     }
 
-    private async Task<(string Customer, Guid Order)> Order()
+    private async Task<(string Customer, Guid Order)> Order(Guid? where = null)
     {
         var customer = _issuer.Token(Guid.NewGuid().ToString());
-        var restaurant = (await Get(null, "/api/restaurants")).EnumerateArray().First(r => r.GetProperty("open").GetBoolean()).GetProperty("id").GetGuid();
+        var restaurant = where ?? (await Get(null, "/api/restaurants")).EnumerateArray().First(r => r.GetProperty("open").GetBoolean()).GetProperty("id").GetGuid();
         var dish = (await Get(null, $"/api/restaurants/{restaurant}/menu")).GetProperty("categories")[0].GetProperty("dishes")[0].GetProperty("id").GetGuid();
         var cart = await Send(customer, HttpMethod.Put, $"/api/cart/items/{dish}", new { quantity = 1 });
         var order = await Send(customer, HttpMethod.Post, "/api/orders", new
@@ -164,21 +219,28 @@ public sealed class FlowTests(DemoDatabase demo) : IAsyncLifetime
         request.Headers.Authorization = token is null ? null : new AuthenticationHeaderValue("Bearer", token);
         using var response = await client.SendAsync(request, Cancel);
         Assert.True(response.IsSuccessStatusCode, $"{path}: {response.StatusCode}\n{_api.Output}");
-        return await response.Content.ReadFromJsonAsync<JsonElement>(Cancel);
+        return response.StatusCode == HttpStatusCode.Accepted ? default : await response.Content.ReadFromJsonAsync<JsonElement>(Cancel);
     }
 
     private Task<ServiceProcess> Api()
     {
         var settings = TestIssuer.Settings(_issuer.Url, demo.Database.Settings("DISHPATCH_DB_PASSWORD", "dishpatch_api"));
         settings["DISHPATCH_PAYMENT_URL"] = _payments.Url;
-        return Start(Repository.Api, settings, "kitchen", "status");
+        return Start(Repository.Api, settings, "kitchen", "dispatch", "status");
     }
 
-    private Task<ServiceProcess> Kitchen()
+    private Task<ServiceProcess> Kitchen(int speed = 100)
     {
         var settings = demo.Database.Settings("DISHPATCH_DB_PASSWORD", "dishpatch_kitchen");
-        settings["DISHPATCH_SIMULATION_SPEED"] = "100";
+        settings["DISHPATCH_SIMULATION_SPEED"] = $"{speed}";
         return Start(Repository.KitchenWorker, settings, "kitchen", "dispatch", "status");
+    }
+
+    private Task<ServiceProcess> Dispatch()
+    {
+        var settings = demo.Database.Settings("DISHPATCH_DB_PASSWORD", "dishpatch_dispatch");
+        settings["DISHPATCH_SIMULATION_SPEED"] = "100";
+        return Start(Repository.DispatchWorker, settings, "dispatch", "status");
     }
 
     private async Task<ServiceProcess> Start(string program, Dictionary<string, string> settings, params string[] queueNames)

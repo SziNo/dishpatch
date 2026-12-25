@@ -116,6 +116,59 @@ namespace Dishpatch.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Dishpatch.Data.Model.Delivery", b =>
+                {
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<Guid>("CourierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("courier_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("DeliverySeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("delivery_seconds");
+
+                    b.Property<DateTimeOffset?>("NextStepAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_step_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TraceParent")
+                        .HasMaxLength(55)
+                        .HasColumnType("character varying(55)")
+                        .HasColumnName("trace_parent");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("OrderId")
+                        .HasName("pk_deliveries");
+
+                    b.HasIndex("CourierId")
+                        .HasDatabaseName("ix_deliveries_courier_id");
+
+                    b.HasIndex("NextStepAt")
+                        .HasDatabaseName("ix_deliveries_next_step_at")
+                        .HasFilter("next_step_at IS NOT NULL");
+
+                    b.ToTable("deliveries", "dispatch", t =>
+                        {
+                            t.HasCheckConstraint("ck_deliveries_status", "status IN ('assigned', 'picked_up', 'on_the_way', 'delivered')");
+                        });
+                });
+
             modelBuilder.Entity("Dishpatch.Data.Model.Dish", b =>
                 {
                     b.Property<Guid>("Id")
@@ -267,6 +320,10 @@ namespace Dishpatch.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("restaurant_id");
 
+                    b.Property<bool>("Staffed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("staffed");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -291,7 +348,7 @@ namespace Dishpatch.Data.Migrations
 
                     b.ToTable("tickets", "kitchen", t =>
                         {
-                            t.HasCheckConstraint("ck_tickets_status", "status IN ('waiting', 'accepted', 'preparing', 'ready')");
+                            t.HasCheckConstraint("ck_tickets_status", "status IN ('waiting', 'rejected', 'accepted', 'preparing', 'ready')");
                         });
                 });
 
@@ -413,6 +470,9 @@ namespace Dishpatch.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_orders");
 
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_orders_created_at");
+
                     b.HasIndex("CustomerId", "CheckoutId")
                         .IsUnique()
                         .HasDatabaseName("ix_orders_customer_id_checkout_id");
@@ -422,6 +482,10 @@ namespace Dishpatch.Data.Migrations
 
                     b.HasIndex("RestaurantId", "Status")
                         .HasDatabaseName("ix_orders_restaurant_id_status");
+
+                    b.HasIndex(new[] { "CreatedAt" }, "placed")
+                        .HasDatabaseName("ix_orders_placed")
+                        .HasFilter("status = 'placed'");
 
                     b.ToTable("orders", "dishpatch", t =>
                         {
@@ -492,6 +556,48 @@ namespace Dishpatch.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Dishpatch.Data.Model.PaymentSettlement", b =>
+                {
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("action");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("NextTryAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_try_at");
+
+                    b.Property<string>("TraceParent")
+                        .HasMaxLength(55)
+                        .HasColumnType("character varying(55)")
+                        .HasColumnName("trace_parent");
+
+                    b.HasKey("OrderId")
+                        .HasName("pk_payment_settlements");
+
+                    b.HasIndex("NextTryAt")
+                        .HasDatabaseName("ix_payment_settlements_next_try_at")
+                        .HasFilter("next_try_at IS NOT NULL");
+
+                    b.ToTable("payment_settlements", "dishpatch", t =>
+                        {
+                            t.HasCheckConstraint("ck_payment_settlements_action", "action IN ('capture', 'refund')");
+                        });
+                });
+
             modelBuilder.Entity("Dishpatch.Data.Model.Restaurant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -502,6 +608,10 @@ namespace Dishpatch.Data.Migrations
                     b.Property<bool>("AcceptingOrders")
                         .HasColumnType("boolean")
                         .HasColumnName("accepting_orders");
+
+                    b.Property<DateTimeOffset?>("BoardSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("board_seen_at");
 
                     b.Property<string>("Cuisine")
                         .IsRequired()
@@ -597,6 +707,16 @@ namespace Dishpatch.Data.Migrations
                         .HasConstraintName("fk_cart_items_dishes_dish_id");
                 });
 
+            modelBuilder.Entity("Dishpatch.Data.Model.Delivery", b =>
+                {
+                    b.HasOne("Dishpatch.Data.Model.Courier", null)
+                        .WithMany()
+                        .HasForeignKey("CourierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_deliveries_couriers_courier_id");
+                });
+
             modelBuilder.Entity("Dishpatch.Data.Model.Dish", b =>
                 {
                     b.HasOne("Dishpatch.Data.Model.MenuCategory", null)
@@ -662,6 +782,16 @@ namespace Dishpatch.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_order_lines_orders_order_id");
+                });
+
+            modelBuilder.Entity("Dishpatch.Data.Model.PaymentSettlement", b =>
+                {
+                    b.HasOne("Dishpatch.Data.Model.Order", null)
+                        .WithOne()
+                        .HasForeignKey("Dishpatch.Data.Model.PaymentSettlement", "OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_payment_settlements_orders_order_id");
                 });
 
             modelBuilder.Entity("Dishpatch.Data.Model.User", b =>

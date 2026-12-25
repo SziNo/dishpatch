@@ -7,11 +7,15 @@ The simulated kitchens. It takes the paid orders from the queue, and moves each 
 It has the management port (8081) only. It writes only its own schema, `kitchen`: the orders belong to `api`, which hears about
 every step through the status queue.
 
-| Message        | Queue               | Meaning                 |
-| -------------- | ------------------- | ----------------------- |
-| `order.paid`   | from `kitchen`      | a new ticket            |
-| `order.status` | to `status` (`api`) | the ticket's new status |
-| `order.ready`  | to `dispatch`       | a courier can come      |
+| Message           | Queue               | Meaning                                     |
+| ----------------- | ------------------- | ------------------------------------------- |
+| `order.paid`      | from `kitchen`      | a new ticket                                |
+| `kitchen.command` | from `kitchen`      | the staff accept, reject or finish an order |
+| `order.status`    | to `status` (`api`) | the ticket's new status                     |
+| `order.ready`     | to `dispatch`       | a courier can come                          |
+
+The simulation does what nobody did on the order board. When somebody watched the board in the two minutes before the payment, it
+gives them 120 seconds more for "accept" and for "ready", and then goes on by itself.
 
 ## Settings
 

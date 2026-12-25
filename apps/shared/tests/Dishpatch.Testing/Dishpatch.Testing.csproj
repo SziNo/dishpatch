@@ -12,6 +12,7 @@
   <ItemGroup>
     <!-- Only built: the tests start them as programs of their own. -->
     <ProjectReference Include="../../../api/src/Dishpatch.Api/Dishpatch.Api.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../../dispatch-worker/src/Dishpatch.DispatchWorker/Dishpatch.DispatchWorker.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../../kitchen-worker/src/Dishpatch.KitchenWorker/Dishpatch.KitchenWorker.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../../payment-provider/src/Dishpatch.PaymentProvider/Dishpatch.PaymentProvider.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>

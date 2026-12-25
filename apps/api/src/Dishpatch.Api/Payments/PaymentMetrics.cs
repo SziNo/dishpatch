@@ -12,7 +12,10 @@ internal static class PaymentMetrics
     private static readonly Meter s_meter = new("Dishpatch.Payments");
 
     private static readonly Counter<long> s_attempts = s_meter.CreateCounter<long>(
-        "dishpatch.payment.attempts", description: "Single calls to the provider, the retries too, by result");
+        "dishpatch.payment.attempts", description: "Single calls to the provider, the retries too, by operation and result");
+
+    private static readonly Counter<long> s_settlements = s_meter.CreateCounter<long>(
+        "dishpatch.payment.settlements", description: "Reserved money taken or given back, by action (capture, refund) and result (ok, error)");
 
     private static readonly Histogram<double> s_duration = s_meter.CreateHistogram(
         "dishpatch.payment.duration",
@@ -23,6 +26,9 @@ internal static class PaymentMetrics
     /// <summary>The whole answer to the order: "approved", or the failure's name.</summary>
     public static void Finished(PaymentFailure? failure, TimeSpan duration) =>
         s_duration.Record(duration.TotalSeconds, new KeyValuePair<string, object?>("result", failure is { } reason ? EnumText.Of(reason) : "approved"));
+
+    public static void Settled(SettlementAction action, bool done) =>
+        s_settlements.Add(1, new("action", EnumText.Of(action)), new("result", done ? "ok" : "error"));
 
     /// <summary>0 closed (calls go through), 1 half open (one call tries), 2 open (no call goes out).</summary>
     public static void Watch(CircuitBreakerStateProvider circuit) => s_meter.CreateObservableGauge(
@@ -38,6 +44,13 @@ internal static class PaymentMetrics
     /// <summary>The innermost handler: it sees every single call that goes out.</summary>
     internal sealed class AttemptCounter : DelegatingHandler
     {
+        private static string Operation(HttpRequestMessage request) => request.RequestUri?.Segments[^1] switch
+        {
+            "capture" => "capture",
+            "refund" => "refund",
+            _ => "authorize",
+        };
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var result = "error";
@@ -58,7 +71,7 @@ internal static class PaymentMetrics
             }
             finally
             {
-                s_attempts.Add(1, new KeyValuePair<string, object?>("result", result));
+                s_attempts.Add(1, new("operation", Operation(request)), new("result", result));
             }
         }
     }
