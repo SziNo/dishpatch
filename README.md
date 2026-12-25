@@ -13,8 +13,8 @@ Work in progress, built phase by phase. Each phase is one or two pull requests.
 
 | Phase | What                                                                          | Status      |
 | ----- | ----------------------------------------------------------------------------- | ----------- |
-| A0    | the repository, the docs                                                      | in review   |
-| A1    | the .NET skeleton, `api` with its image, minimal CI, the ruleset's checks     | not started |
+| A0    | the repository, the docs                                                      | done        |
+| A1    | the .NET skeleton, `api` with its image, minimal CI, the ruleset's checks     | in review   |
 | A2    | data model, migrations, the setup SQL and the database roles, `seed-demo`     | not started |
 | A3    | sign-in, Keycloak, roles, staff and their restaurant                          | not started |
 | A4a   | restaurants, menus with the cache, the admin API                              | not started |
@@ -49,8 +49,18 @@ apps/loadgen/           the load generator                  (from A9)
 docs/                   brief, notes, questions, the log
 ```
 
+## Run it
+
+With the .NET SDK named in [`apps/global.json`](apps/global.json), from `apps/`:
+
+```bash
+dotnet run --project api/src/Dishpatch.Api   # http://localhost:8080/api/version, http://localhost:8081/metrics
+```
+
 ## Documentation
 
+- [`apps/api/README.md`](apps/api/README.md): the API: endpoints, tests, the image.
+- [`apps/shared/README.md`](apps/shared/README.md): settings, logs, metrics and health checks of every service.
 - [`docs/project-brief.md`](docs/project-brief.md): the brief the project started from.
 - [`docs/project-notes.md`](docs/project-notes.md): what was built, why, and how, phase by phase.
 - [`docs/project-questions.md`](docs/project-questions.md): check questions about each phase.

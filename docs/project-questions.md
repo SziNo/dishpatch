@@ -68,3 +68,78 @@ With one writer, the rules for status changes live in one place, and the workers
 A faulty worker can damage only its own tables. The cost is one more step through the status queue.
 
 </details>
+
+## A1: the .NET skeleton
+
+1. `/metrics` could be limited to port 8081 with `RequireHost("*:8081")`. Why is that not safe?
+
+<details>
+<summary>Answer</summary>
+
+`RequireHost` compares the `Host` header, and the client writes that. A request to port 8080 with `Host: x:8081` would
+pass. `Connection.LocalPort` is the port the connection really came in on.
+
+**The trap:** the name sounds like a network rule, but it is a rule about a header.
+
+</details>
+
+2. Why does `/healthz` run no check at all?
+
+<details>
+<summary>Answer</summary>
+
+Kubernetes restarts a pod whose liveness fails. If `/healthz` asked the database, a database outage would restart every
+pod at once, and a restart does not repair a database. `/readyz` only takes the pod out of the traffic.
+
+</details>
+
+3. Tracing is off without an OTLP endpoint. Why do the log lines still have a `trace_id`?
+
+<details>
+<summary>Answer</summary>
+
+ASP.NET Core itself starts an activity for each request when logging is on, and reads the caller's `traceparent`.
+OpenTelemetry only records and exports those activities.
+
+</details>
+
+4. Why does the request log write `(unmatched)` for a 404, and not the path?
+
+<details>
+<summary>Answer</summary>
+
+The path of a 404 is free text from anyone on the internet, and an AI reads the log later. As a metric label it would
+also create a new time series for every address a scanner tries.
+
+</details>
+
+5. The exception handler clears the endpoint. What would the request log show without the extra line for it?
+
+<details>
+<summary>Answer</summary>
+
+Every 500 would be `(unmatched)`: the route would be missing exactly where it is needed most.
+
+</details>
+
+6. Behind CloudFront and the gateway, whose address is `ip` with the default settings?
+
+<details>
+<summary>Answer</summary>
+
+CloudFront's. The list is read from the right, private addresses are skipped, and the first other address counts. That is
+CloudFront's public address, until its ranges are in `DISHPATCH_TRUSTED_PROXIES`.
+
+**The trap:** taking the first address on the left instead would "work", but a client can write that one freely.
+
+</details>
+
+7. ReadyToRun should make the start much quicker. Why did it gain so little here?
+
+<details>
+<summary>Answer</summary>
+
+Most of the code that runs at the start is the framework, and the base image already has it compiled ahead of time. Only
+our own assemblies and the packages are left.
+
+</details>
