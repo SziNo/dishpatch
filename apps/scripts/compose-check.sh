@@ -50,6 +50,7 @@ for round in first second; do
   token=$("$(dirname "$0")/sign-in.sh" customer-1)
   restaurant=$(curl -fsS --max-time 5 http://127.0.0.1:8080/api/restaurants | jq -r '[.[] | select(.open)][0].id')
   dish=$(curl -fsS --max-time 5 "http://127.0.0.1:8080/api/restaurants/$restaurant/menu" | jq -r '.categories[0].dishes[0].id')
+  api -X DELETE http://127.0.0.1:8080/api/cart >/dev/null # the load may have ended in the middle of an order
   total=$(api -X PUT "http://127.0.0.1:8080/api/cart/items/$dish" -d '{"quantity":2}' | jq .totalCents)
   order=$(api http://127.0.0.1:8080/api/orders -d "{\"checkoutId\":\"$(cat /proc/sys/kernel/random/uuid)\",
     \"expectedTotalCents\":$total,\"deliveryAddress\":\"Example Street 1\",\"note\":\"\",\"card\":\"Valid\"}")
