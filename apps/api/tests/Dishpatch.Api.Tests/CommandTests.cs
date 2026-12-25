@@ -34,6 +34,7 @@ public sealed class CommandTests(DemoDatabase demo)
     [InlineData("--", "DISHPATCH_DB_PASSWORD is not set")]
     [InlineData("--", "DISHPATCH_AUTH_ISSUER must be set")]
     [InlineData("--", "DISHPATCH_AUTH_AUDIENCE is not set")]
+    [InlineData("--", "DISHPATCH_CACHE_HOST is not set")]
     public async Task A_missing_setting_is_named(string command, string message)
     {
         var settings = demo.Database.Settings("UNUSED", "dishpatch_api");

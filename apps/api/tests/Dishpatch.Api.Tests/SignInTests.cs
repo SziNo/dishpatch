@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
@@ -9,32 +8,8 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Dishpatch.Api.Tests;
 
-/// <summary>One API and one issuer for all the tests of the class.</summary>
-public sealed class SignInApi(DemoDatabase demo) : IAsyncLifetime
-{
-    internal TestIssuer Issuer { get; private set; } = null!;
-
-    internal ApiProcess Api { get; private set; } = null!;
-
-    /// <summary>A new copy each time, for a test that starts its own API with a change.</summary>
-    internal Dictionary<string, string> Settings =>
-        TestIssuer.Settings(Issuer.Url, demo.Database.Settings("DISHPATCH_DB_PASSWORD", "dishpatch_api"));
-
-    public async ValueTask InitializeAsync()
-    {
-        Issuer = await TestIssuer.Start(TestContext.Current.CancellationToken);
-        Api = await ApiProcess.Serve(Settings, TestContext.Current.CancellationToken);
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        await Api.DisposeAsync();
-        await Issuer.DisposeAsync();
-    }
-}
-
 /// <summary>Who may do what, with the real program and tokens of every kind.</summary>
-public sealed class SignInTests(SignInApi fixture) : IClassFixture<SignInApi>
+public sealed class SignInTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     private readonly TestIssuer _issuer = fixture.Issuer;
     private readonly ApiProcess _api = fixture.Api;
@@ -269,29 +244,11 @@ public sealed class SignInTests(SignInApi fixture) : IClassFixture<SignInApi>
         Assert.Equal(HttpStatusCode.OK, ready.StatusCode);
     }
 
-    private string DemoToken(string userName, params string[] groups) => _issuer.Token(DemoData.SubjectOf(userName), groups);
+    private string DemoToken(string userName, params string[] groups) => fixture.DemoToken(userName, groups);
 
-    private async Task<HttpResponseMessage> Send(
-        string method, string path, string? token, object? body = null, ApiProcess? api = null)
-    {
-        using var request = new HttpRequestMessage(new HttpMethod(method), path);
-        if (token is not null)
-        {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        }
+    private Task<HttpResponseMessage> Send(
+        string method, string path, string? token, object? body = null, ApiProcess? api = null) =>
+        fixture.Send(method, path, token, body, api);
 
-        if (body is not null)
-        {
-            request.Content = JsonContent.Create(body);
-        }
-
-        return await (api ?? _api).Http.SendAsync(request, Cancel);
-    }
-
-    private async Task<JsonElement> Json(string path, string token)
-    {
-        using var response = await Send("GET", path, token);
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        return await response.Content.ReadFromJsonAsync<JsonElement>(Cancel);
-    }
+    private Task<JsonElement> Json(string path, string token) => fixture.Json(path, token);
 }

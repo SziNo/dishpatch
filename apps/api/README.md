@@ -16,14 +16,23 @@ command).
 
 ## Endpoints
 
-| Endpoint                               | Who       | Answer                                                           |
-| -------------------------------------- | --------- | ---------------------------------------------------------------- |
-| `GET /api/version`                     | everyone  | the version and the commit                                       |
-| `GET /api/config`                      | everyone  | how the frontend signs in: issuer, client id, scope              |
-| `GET /api/me`                          | signed in | id, name, roles, and the restaurant of a member of staff         |
-| `GET /api/board`                       | staff     | the user's own restaurant; 403 without one                       |
-| `GET /api/admin/users?page=&pageSize=` | admin     | the people who have signed in                                    |
-| `PUT /api/admin/users/{id}/restaurant` | admin     | `{"restaurantId": "..."}`, or `null` to take the person off; 204 |
+| Endpoint                                      | Who       | Answer                                                           |
+| --------------------------------------------- | --------- | ---------------------------------------------------------------- |
+| `GET /api/version`                            | everyone  | the version and the commit                                       |
+| `GET /api/config`                             | everyone  | how the frontend signs in: issuer, client id, scope              |
+| `GET /api/restaurants`                        | everyone  | all restaurants, with `open` (takes orders at this moment)       |
+| `GET /api/restaurants/{id}`                   | everyone  | one of them                                                      |
+| `GET /api/restaurants/{id}/menu`              | everyone  | categories and dishes; prices in cents                           |
+| `GET /api/me`                                 | signed in | id, name, roles, and the restaurant of a member of staff         |
+| `GET /api/board`                              | staff     | the user's own restaurant; 403 without one                       |
+| `GET /api/admin/users?page=&pageSize=`        | admin     | the people who have signed in                                    |
+| `PUT /api/admin/users/{id}/restaurant`        | admin     | `{"restaurantId": "..."}`, or `null` to take the person off; 204 |
+| `POST /api/admin/restaurants`                 | admin     | 201 with the id                                                  |
+| `GET`, `PUT /api/admin/restaurants/{id}`      | admin     | everything on it, with the opening hours; `PUT` replaces all     |
+| `POST /api/admin/restaurants/{id}/categories` | admin     | 201 with the id                                                  |
+| `PUT`, `DELETE /api/admin/categories/{id}`    | admin     | 204; 409 when a category to delete has dishes                    |
+| `POST /api/admin/categories/{id}/dishes`      | admin     | 201 with the id                                                  |
+| `PUT`, `DELETE /api/admin/dishes/{id}`        | admin     | 204                                                              |
 
 Every endpoint is closed unless it says otherwise in the code. 401 means no good token, 403 the wrong role, 503 that the
 identity provider's keys could never be read. Everyone who is signed in is a customer; `staff` and `admin` are groups in the
@@ -49,10 +58,27 @@ The realm of the local Keycloak, `apps/keycloak/dishpatch-realm.json`, is made f
 DISHPATCH_UPDATE_FILES=1 dotnet test --project api/tests/Dishpatch.Api.Tests --filter-method '*realm_file*'
 ```
 
+## The menu cache
+
+| Variable                       | Default           | Meaning                                                           |
+| ------------------------------ | ----------------- | ----------------------------------------------------------------- |
+| `DISHPATCH_CACHE_HOST`         | required          | Valkey's host                                                     |
+| `DISHPATCH_CACHE_PORT`         | `6379`            |                                                                   |
+| `DISHPATCH_CACHE_TLS`          | `VerifyFull`      | or `Disable`, for local use                                       |
+| `DISHPATCH_CACHE_PASSWORD`     | not set           | the auth token of ElastiCache                                     |
+| `DISHPATCH_CACHE_MENU_SECONDS` | `60`              | how long a menu may stay; a change by an admin removes it at once |
+| `DISHPATCH_TIME_ZONE`          | `Europe/Budapest` | the zone of the opening hours                                     |
+
+Without Valkey the menus come from the database. The metric is `dishpatch_cache_operations_total`, with the labels
+`operation` (`get`, `set`, `remove`) and `result` (`hit`, `miss`, `ok`, `error`).
+
+An admin's change writes a line with the logger `Dishpatch.Audit`: the action, the id of what changed, and the admin's id.
+
 ## Readiness
 
 `/readyz` needs the database: it runs `SELECT 1` on the service's own pool and answers within about 2 seconds, also when
 the database hangs. The identity provider is not part of it: when it is away, the keys already read still work.
+Neither is Valkey: the menus come from the database then.
 
 ## Run and test
 
@@ -77,7 +103,9 @@ scripts/compose-check.sh                                           # the local s
 docker compose up --detach && docker compose stop api              # a database to measure with
 scripts/measure-startup.sh dishpatch-api:local 7 1 --network dishpatch_default \
   -e DISHPATCH_DB_HOST=postgres -e DISHPATCH_DB_NAME=dishpatch -e DISHPATCH_DB_TLS=Disable \
-  -e DISHPATCH_DB_PASSWORD=api-local-only
+  -e DISHPATCH_DB_PASSWORD=api-local-only -e DISHPATCH_AUTH_ISSUER=http://localhost:8180/realms/dishpatch \
+  -e DISHPATCH_AUTH_AUDIENCE=dishpatch-api -e DISHPATCH_AUTH_CLIENT_ID=dishpatch-web \
+  -e DISHPATCH_CACHE_HOST=valkey -e DISHPATCH_CACHE_TLS=Disable -e DISHPATCH_CACHE_PASSWORD=valkey-local-only
 ```
 
 It runs as UID **1654** with a read-only root filesystem; only `/tmp` must be writable. It has no shell. Build arguments:

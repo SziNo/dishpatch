@@ -16,8 +16,8 @@ Work in progress, built phase by phase. Each phase is one or two pull requests.
 | A0    | the repository, the docs                                                      | done        |
 | A1    | the .NET skeleton, `api` with its image, minimal CI, the ruleset's checks     | done        |
 | A2    | data model, migrations, the setup SQL and the database roles, `seed-demo`     | done        |
-| A3    | sign-in, Keycloak, roles, staff and their restaurant                          | in review   |
-| A4a   | restaurants, menus with the cache, the admin API                              | not started |
+| A3    | sign-in, Keycloak, roles, staff and their restaurant                          | done        |
+| A4a   | restaurants, menus with the cache, the admin API                              | in review   |
 | A4b   | cart, checkout, `payment-provider`, the resilient payment call                | not started |
 | A5a   | the outbox and its relay, the queues, `kitchen-worker`                        | not started |
 | A5b   | `dispatch-worker`, the order board API, one order as one trace                | not started |

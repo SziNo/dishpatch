@@ -96,7 +96,21 @@ public sealed class SettingsReader(IConfiguration configuration)
         return networks;
     }
 
+    public string? Optional(string name) => Text(name);
+
     public string WithDefault(string name, string fallback) => Text(name) ?? fallback;
+
+    /// <summary>An IANA name, like "Europe/Budapest".</summary>
+    public TimeZoneInfo TimeZone(string name, string fallback)
+    {
+        if (TimeZoneInfo.TryFindSystemTimeZoneById(Text(name) ?? fallback, out var zone))
+        {
+            return zone;
+        }
+
+        _problems.Add($"{name} must be a time zone this system knows, like Europe/Budapest");
+        return TimeZoneInfo.Utc;
+    }
 
     public Uri? OptionalHttpUrl(string name)
     {

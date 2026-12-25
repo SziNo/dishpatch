@@ -60,6 +60,16 @@ Content-Security-Policy is measured in a browser in A10.
 - The OpenAPI drift check moves from A10 to A7, where the frontend first uses the generated types. `compose.yaml` grows
   with every phase instead of arriving in A10.
 
+### Accepted changes to the brief
+
+What Szino agreed to change, with the reason. The brief itself stays as it was written.
+
+- **Vuetify 4 instead of PrimeVue**: PrimeVue 5 needs a licence key (see above).
+- **Everyone who is signed in is a customer**; only `staff` and `admin` are groups. The brief lists `customer` as a role like
+  the others. The reason: on Cognito a new user has no group, so a `customer` group would need an admin's work, or a
+  Lambda, before the first order. Accepted by Szino after A3.
+- **Working without a stop after every phase**, and auto-merge by Claude Code after a green CI (see `CLAUDE.md`).
+
 ### How the work goes
 
 - Szino merges A0. From A1 on, Claude Code works on its own, with auto-merge after a green CI. `CLAUDE.md` has the rules.
@@ -212,8 +222,8 @@ return (endpoint as RouteEndpoint)?.RoutePattern.RawText ?? Unmatched;
   write the word. Instead, the script stops when one of the roles already has a server-wide right.
 - **The administrator takes the `SET` right on the owner and gives it back** in the same transaction. PostgreSQL 16 and
   later need it to create a schema for another role.
-- **The administrator must own the database**, besides `CREATEROLE`. The master user of RDS does, if the database was
-  made with the instance.
+- **The administrator must own the database**, besides `CREATEROLE`. RDS gives the database made with
+  `db_name` to the master user, so no extra `GRANT` is needed there.
 - **The local stack and the tests use such an administrator too** (`db/local-admin.sql`). The container's superuser makes
   it and is not used again, so a script that needs more fails here first.
 - **The grants are a migration of their own, table by table.** `RightsTests` holds the complete list of rights and fails
@@ -257,6 +267,8 @@ return (endpoint as RouteEndpoint)?.RoutePattern.RawText ?? Unmatched;
 ### For the platform
 
 - `setup.sql` runs with `psql`, as the master user, before `migrate`. It needs the four passwords.
+- **To check on the platform:** the master user owns the database that `db_name` made, so `setup.sql` works without an extra
+  `GRANT CREATE ON DATABASE`. The live test shows it.
 - A readiness probe needs `timeoutSeconds: 3` or more: the default of 1 is less than the check's own limit of 2.
 - If the server logs statements (`log_statement`), it also logs the `ALTER ROLE ... PASSWORD` lines. The default does not.
 
@@ -304,9 +316,8 @@ await running.WaitAsync(cancellationToken);
   switching the audience check off for Cognito, because then a token for another app of the same user pool would do.
 - **Access tokens only.** An id token is for the frontend. With both providers' settings it fails the audience check, and
   both cases are tested.
-- **Everyone who is signed in is a customer.** Only `staff` and `admin` are groups. On Cognito a new user has no group, so a
-  `customer` group would need an admin's work, or a Lambda, before the first order. This is a small step away from the
-  brief, which lists `customer` as a role like the others.
+- **Everyone who is signed in is a customer.** An accepted change to the brief: the reason is under "Accepted changes to the
+  brief".
 - **A member of staff never names a restaurant.** The routes under `/api/board` have no id; the restaurant comes from the
   user's row. There is nothing to change in the address to see another restaurant.
 - **The group and the row are both needed.** The group comes from the provider, the restaurant from an admin of the app.
@@ -369,4 +380,68 @@ From `Program.cs`:
 ```csharp
 // Closed by default: an endpoint is open only where it says AllowAnonymous.
 var api = app.MapGroup("/api").RequireAuthorization();
+```
+
+## A4a: restaurants, menus, the cache, the admin API
+
+### What was built
+
+- **The restaurants and menus**, open to everyone: `/api/restaurants`, `/api/restaurants/{id}` and its `/menu`.
+- **The menu cache in Valkey**, with its metric and its spans.
+- **The admin API** for restaurants, opening hours, categories and dishes, with an audit log of ids.
+- Valkey in the local stack, in the tests, and in the smoke test, where it takes only TLS with a password.
+
+### Decisions
+
+- **Browsing needs no sign-in.** People look at the menu before they make an account.
+- **The cache may fail, the menu may not.** Without Valkey the menu comes from the database, and `/readyz` stays 200: taking
+  every pod away would turn a slow menu into no menu.
+- **Half a second is the longest wait for the cache.** With no connection a command fails at once. With a Valkey that hangs,
+  a request loses half a second, then reads the database, and does not try to write.
+- **A change removes the menu from the cache, and an entry lives 60 seconds at most.** A request that has just read the old
+  menu can still store it after the removal, and the removal itself can fail. In both cases the old menu goes away within the
+  minute. The checkout (A4b) reads the prices from the database, so an old menu cannot sell at an old price.
+- **No second cache in the process** (rejected: `HybridCache`). A change would reach one pod and not the others, and a
+  disabled Valkey would hardly show, which is what an incident needs.
+- **Our own span and counter around the cache**, instead of the OpenTelemetry package for Redis accepted before A0. That
+  package is still a beta, and it cannot say "hit" or "miss".
+- **Opening hours are in the city's time zone** (`DISHPATCH_TIME_ZONE`). The chiseled image has no time zones, so the
+  Dockerfile copies them (about 4 MB). A service without the zone does not start.
+- **A restaurant cannot be deleted**, because orders point at it; it stops taking orders. A dish can: an order keeps its own
+  copy.
+- **A `PUT` replaces the whole thing, and the last one wins.** Two changes at once cannot mix their opening hours. Rejected
+  for now: version numbers against overwriting each other; there is one admin.
+- **Control characters are refused in names.** PostgreSQL cannot store the character 0, and it would have been a 500.
+- **A field left out of a request is a 400**, not a silent `false` or 0.
+- **Left for later:** the admin's overview needs orders and queues, so it comes in A5b.
+
+### Results
+
+- Three mistakes made on purpose in copies each fail a test: no removal after a change, the hours saved without the
+  transaction, control characters allowed.
+- A test pauses Valkey and lets it go on: the menu comes in under 1.5 seconds, and the cache is used again without a
+  restart.
+
+### For the platform
+
+- ElastiCache: `DISHPATCH_CACHE_HOST` and `DISHPATCH_CACHE_PASSWORD` (the auth token). TLS is on by default, and checks the
+  certificate against the image's public CAs.
+- An alert on the cache should use `dishpatch_cache_operations_total{operation="get"}`: many `error` means that Valkey is
+  away, many `miss` that it is cold.
+
+### The code, with its comments
+
+From `CityClock.cs`:
+
+```csharp
+var overMidnight = day.Closes <= day.Opens;
+return (day.Day == local.DayOfWeek && now >= day.Opens && (overMidnight || now < day.Closes))
+    || (day.Day == yesterday && overMidnight && now < day.Closes);
+```
+
+From `AdminMenuEndpoints.cs`:
+
+```csharp
+// This locks the restaurant's row, so a second change waits here and cannot mix its hours in.
+var changed = await database.Restaurants.Where(r => r.Id == id).ExecuteUpdateAsync(...);
 ```

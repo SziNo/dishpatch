@@ -2,7 +2,8 @@
 # Runs a built image the way the platform will: UID 1654, a read-only root filesystem, no
 # capabilities, limited memory and CPU. Checks the ports, the logs, wrong settings and the shutdown.
 # A service with a database gets a PostgreSQL that takes only TLS connections, set up by an
-# administrator that is not a superuser, and connects with TLS=VerifyFull like on the platform.
+# administrator that is not a superuser, and connects with TLS=VerifyFull like on the platform. The
+# API's Valkey takes only TLS connections with a password, like ElastiCache.
 #
 # Usage: scripts/smoke-test.sh <image> <service-name> [expected-commit]
 # Needs: docker, curl, jq, openssl.
@@ -14,10 +15,11 @@ expected_commit=${3:-}
 apps=$(cd "$(dirname "$0")/.." && pwd)
 container="dishpatch-smoke-$$"
 db="$container-db"
+valkey="$container-valkey"
 network="$container-net"
 certs=$(mktemp -d)
 cleanup() {
-  docker rm -f -v "$container" "$db" >/dev/null 2>&1 || true
+  docker rm -f -v "$container" "$db" "$valkey" >/dev/null 2>&1 || true
   docker network rm "$network" >/dev/null 2>&1 || true
   rm -rf "$certs"
 }
@@ -54,7 +56,7 @@ start_database() {
       -keyout "$certs/$name.key" -out "$certs/$name.crt" 2>/dev/null
   done
   openssl req -newkey rsa:2048 -nodes -subj "/CN=$db" -keyout "$certs/server.key" -out "$certs/server.csr" 2>/dev/null
-  printf 'subjectAltName=DNS:%s\n' "$db" >"$certs/san.ext"
+  printf 'subjectAltName=DNS:%s,DNS:%s\n' "$db" "$valkey" >"$certs/san.ext"
   openssl x509 -req -in "$certs/server.csr" -CA "$certs/ca.crt" -CAkey "$certs/ca.key" -CAcreateserial \
     -days 1 -extfile "$certs/san.ext" -out "$certs/server.crt" 2>/dev/null
   # Only TLS from the network, so a plain connection cannot pass by accident.
@@ -80,12 +82,23 @@ start_database() {
   docker exec "${passwords[@]}" "$db" psql -q -U dishpatch_admin -d dishpatch -f /sql/setup.sql
 }
 
+start_valkey() { # with the certificates that start_database made
+  local image
+  image=$(sed -n 's/^ *image: *\(valkey\/valkey:[^ ]*@sha256:[0-9a-f]*\)$/\1/p' "$apps/compose.yaml")
+  docker run -d --name "$valkey" --network "$network" -v "$certs:/certs:ro" "$image" valkey-server --port 0 --tls-port 6379 \
+    --tls-cert-file /certs/server.crt --tls-key-file /certs/server.key --tls-ca-cert-file /certs/ca.crt \
+    --tls-auth-clients no --requirepass smoke-VALKEY --save "" >/dev/null
+}
+
 if [[ "$service" == dishpatch-api ]]; then
   start_database
+  start_valkey
   database=(--network "$network" -v "$certs:/certs:ro" -e "DISHPATCH_DB_HOST=$db" -e DISHPATCH_DB_NAME=dishpatch)
   settings=("${database[@]}" -e DISHPATCH_DB_TLS_CA_FILE=/certs/ca.crt -e DISHPATCH_DB_PASSWORD=smoke-API
     -e DISHPATCH_AUTH_ISSUER=https://idp.example.com -e DISHPATCH_AUTH_AUDIENCE=dishpatch-api
-    -e DISHPATCH_AUTH_CLIENT_ID=dishpatch-web)
+    -e DISHPATCH_AUTH_CLIENT_ID=dishpatch-web
+    -e "DISHPATCH_CACHE_HOST=$valkey" -e DISHPATCH_CACHE_PASSWORD=smoke-VALKEY
+    -e SSL_CERT_FILE=/certs/ca.crt) # this run's CA in the place of the public ones
   owner=("${database[@]}" -e DISHPATCH_DB_TLS_CA_FILE=/certs/ca.crt -e DISHPATCH_DB_OWNER_PASSWORD=smoke-OWNER)
   check "migrate ends with 0" docker run --rm "${hardened[@]}" "${owner[@]}" "$image" migrate
   check "seed-demo ends with 0" docker run --rm "${hardened[@]}" "${owner[@]}" "$image" seed-demo
@@ -114,6 +127,10 @@ if [[ "$service" == dishpatch-api ]]; then
   version=$(curl -fsS --max-time 5 "$http/api/version" || true)
   check "a protected endpoint answers 401 without a token" test "$(status "$http/api/me")" = 401
   check "/api/version names the version" test -n "$(jq -r '.version // empty' <<<"$version")"
+  restaurant=$(curl -fsS --max-time 5 "$http/api/restaurants" | jq -r '.[0].id' || true)
+  for _ in 1 2; do curl -fsS --max-time 5 -o /dev/null "$http/api/restaurants/$restaurant/menu" || true; done
+  check "the second menu comes from Valkey, over TLS" grep -q 'dishpatch_cache_operations_total{.*result="hit"' \
+    <<<"$(curl -fsS --max-time 5 "$management/metrics")"
   if [[ -n "$expected_commit" ]]; then
     check "the commit is $expected_commit" test "$(jq -r .commit <<<"$version")" = "$expected_commit"
   fi

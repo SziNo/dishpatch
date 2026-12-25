@@ -16,6 +16,15 @@ for round in first second; do
     { "${compose[@]}" logs --no-color; echo "FAIL  /readyz after the $round start"; exit 1; }
   echo "PASS  the $round start: every step ended with 0, and /readyz answers 200"
 
+  restaurant=$(curl -fsS --max-time 5 http://127.0.0.1:8080/api/restaurants | jq -r '.[0].id')
+  for _ in 1 2; do curl -fsS --max-time 5 -o /dev/null "http://127.0.0.1:8080/api/restaurants/$restaurant/menu"; done
+  if ! grep -q 'dishpatch_cache_operations_total{.*result="hit"' <<<"$(curl -fsS --max-time 5 http://127.0.0.1:8081/metrics)"; then
+    "${compose[@]}" logs --no-color api valkey
+    echo "FAIL  the second menu did not come from Valkey"
+    exit 1
+  fi
+  echo "PASS  the menu comes from the database, then from Valkey"
+
   # A token with a signature of nobody: 401 means that the API could read Keycloak's keys over the
   # inner network and refused the token; until Keycloak is up it is a 503.
   token="$(printf '{"alg":"RS256","kid":"x"}' | base64 | tr -d '=\n').$(printf '{"sub":"x"}' | base64 | tr -d '=\n').eA"
