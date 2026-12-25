@@ -1,0 +1,4 @@
+# Written by NuGet.
+**/packages.lock.json
+**/bin/
+**/obj/
