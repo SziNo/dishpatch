@@ -76,6 +76,11 @@ export const router = createRouter({
       ],
     },
     {
+      path: "/sign-in",
+      component: () => import("./views/SignInView.vue"),
+      meta: { title: "Sign in" },
+    },
+    {
       path: "/no-access",
       component: () => import("./views/NoAccessView.vue"),
       meta: { title: "No access" },
@@ -99,8 +104,12 @@ router.beforeEach(async (to) => {
     return true;
   }
   if (!auth.signedIn) {
-    await auth.signIn(to.fullPath);
-    return false; // the browser is on its way to the identity provider
+    try {
+      await auth.signIn(to.fullPath);
+      return false; // the browser is on its way to the identity provider
+    } catch {
+      return { path: "/sign-in", query: { to: to.fullPath } }; // not an empty page
+    }
   }
   // Only so that nobody lands on an empty page; the API decides who may do what.
   const { role } = to.meta;

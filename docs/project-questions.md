@@ -617,3 +617,17 @@ the new status when it is stored.
 An empty page and a 403 for every request. The check in the browser is a convenience; the API's check is the protection.
 
 </details>
+
+## Between A8 and A9
+
+1. The new CI job `frontend` is in the workflow. Why is it not a required check from the first minute?
+
+<details>
+<summary>Answer</summary>
+
+GitHub waits for a required check by its name. Until a run has reported one, every pull request would say "expected" and nobody could
+merge.
+
+**The trap:** forgetting the second step. A job that is not required can be red, and auto-merge still merges.
+
+</details>

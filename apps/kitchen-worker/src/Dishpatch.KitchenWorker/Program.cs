@@ -15,10 +15,12 @@ try
     var database = DatabaseSettings.Read(reader, DatabaseRoles.Kitchen, "DISHPATCH_DB_PASSWORD");
     var queues = QueueSettings.Read(reader, consumes: QueueInfo.Kitchen, sends: [QueueInfo.Dispatch, QueueInfo.Status]);
     var speed = SimulationSpeed.Read(reader);
+    var staff = StaffWait.Read(reader);
     reader.ThrowIfInvalid();
     builder.Services.AddDishpatchDatabase(database, ServiceName);
     builder.Services.AddMessaging<KitchenMessages>(queues, DatabaseSchemas.Kitchen, readyNeedsQueue: true);
     builder.Services.AddSingleton(speed);
+    builder.Services.AddSingleton(staff);
     builder.Services.AddSingleton<Tickets>();
     builder.Services.AddHostedService<Kitchen>();
 

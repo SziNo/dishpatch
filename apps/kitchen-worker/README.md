@@ -15,13 +15,14 @@ every step through the status queue.
 | `order.ready`     | to `dispatch`       | a courier can come                          |
 
 The simulation does what nobody did on the order board. When somebody watched the board in the two minutes before the payment, it
-gives them 120 seconds more for "accept" and for "ready", and then goes on by itself.
+gives them more time (120 seconds, see the settings) for "accept" and for "ready", and then goes on by itself.
 
 ## Settings
 
-| Variable                     | Default | Meaning                                          |
-| ---------------------------- | ------- | ------------------------------------------------ |
-| `DISHPATCH_SIMULATION_SPEED` | `1`     | 1 to 1000; at 10 the kitchen is ten times faster |
+| Variable                       | Default | Meaning                                                                 |
+| ------------------------------ | ------- | ----------------------------------------------------------------------- |
+| `DISHPATCH_SIMULATION_SPEED`   | `1`     | 1 to 1000; at 10 the kitchen is ten times faster                        |
+| `DISHPATCH_STAFF_WAIT_SECONDS` | `120`   | 0 to 3600: how much longer it waits for the staff; the speed counts too |
 
 It needs the URLs of all three queues.
 

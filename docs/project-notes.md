@@ -894,3 +894,20 @@ From `liveData.ts`:
 ```ts
 wanted = true; // the answer on its way may be older than this change
 ```
+
+## Between A8 and A9: two answers from Szino
+
+- **The frontend has a CI job of its own.** It became a required check only after its first green run, as in A1: a required check that
+  never reports would block every pull request. The browser check stays in `image`, where the services' images are.
+- **The wait for the staff is a setting** (`DISHPATCH_STAFF_WAIT_SECONDS`). The default stays 120 seconds; the load profiles use less.
+- **Corrected:** the frontend changed the names of wrong fields to "deliveryAddress", which the API already does. That code is gone.
+- **Found by a red browser check:** when the identity provider did not answer, a page that needs a sign-in stayed empty. Now it says so,
+  with "Try again". (Chromium had dropped the request because other tests changed the Docker networks at that moment.)
+
+### The code, with its comments
+
+From `Kitchen.cs`:
+
+```csharp
+new(reader.WholeNumber("DISHPATCH_STAFF_WAIT_SECONDS", 120, 0, 3600));
+```
