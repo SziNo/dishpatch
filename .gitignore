@@ -1,0 +1,42 @@
+# Build output
+bin/
+obj/
+dist/
+out/
+artifacts/
+publish/
+TestResults/
+node_modules/
+coverage/
+*.log
+
+# IDEs and OS files
+.idea/
+.vs/
+.vscode/*
+!.vscode/extensions.json
+*.user
+*.suo
+.DS_Store
+Thumbs.db
+
+# Secrets and local settings: only *.example files go into git
+.env
+.env.*
+!*.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+secrets/
+.claude/settings.local.json
+
+# Infrastructure state (cheap insurance: no Terraform or kubeconfig belongs here)
+*.tfvars
+*.tfstate
+*.tfstate.*
+.terraform/
+kubeconfig
+*.kubeconfig
