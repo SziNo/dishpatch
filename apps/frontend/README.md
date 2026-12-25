@@ -12,6 +12,14 @@ npm run dev                                                 # http://localhost:5
 
 Demo users: `customer-1`, `staff-bistro`, `admin` and more; the password of each is `dishpatch`.
 
+## Live updates
+
+- Everybody who is signed in has one WebSocket to `/api/hubs/live`. A message only says which order changed; the page then
+  reads it over REST.
+- Without the connection the pages ask every 4 to 6 seconds; with it, every 55 seconds. The order board needs that: the
+  API counts a board as watched only while somebody reads it.
+- After a loss the next try comes at a random moment within 4 seconds, then 8, 16, and at most 30.
+
 ## Checks
 
 | Command                       | What                                                                                |

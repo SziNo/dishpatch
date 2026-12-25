@@ -4,6 +4,7 @@ import { useAuth } from "./stores/auth";
 declare module "vue-router" {
   interface RouteMeta {
     signedIn?: true;
+    role?: "staff" | "admin";
     title: string;
   }
 }
@@ -42,6 +43,44 @@ export const router = createRouter({
       meta: { title: "Order", signedIn: true },
     },
     {
+      path: "/board",
+      component: () => import("./views/BoardView.vue"),
+      meta: { title: "Order board", signedIn: true, role: "staff" },
+    },
+    {
+      path: "/admin",
+      component: () => import("./views/admin/AdminLayout.vue"),
+      meta: { title: "Admin", signedIn: true, role: "admin" },
+      children: [
+        {
+          path: "",
+          component: () => import("./views/admin/OverviewView.vue"),
+        },
+        {
+          path: "restaurants",
+          component: () => import("./views/admin/RestaurantsView.vue"),
+        },
+        {
+          path: "restaurants/new",
+          component: () => import("./views/admin/RestaurantView.vue"),
+        },
+        {
+          path: "restaurants/:id",
+          component: () => import("./views/admin/RestaurantView.vue"),
+          props: true,
+        },
+        {
+          path: "users",
+          component: () => import("./views/admin/UsersView.vue"),
+        },
+      ],
+    },
+    {
+      path: "/no-access",
+      component: () => import("./views/NoAccessView.vue"),
+      meta: { title: "No access" },
+    },
+    {
       path: "/signed-in",
       component: () => import("./views/SignedInView.vue"),
       meta: { title: "Signing in" },
@@ -56,11 +95,16 @@ export const router = createRouter({
 
 router.beforeEach(async (to) => {
   const auth = useAuth();
-  if (!to.meta.signedIn || auth.signedIn) {
+  if (!to.meta.signedIn) {
     return true;
   }
-  await auth.signIn(to.fullPath);
-  return false; // the browser is on its way to the identity provider
+  if (!auth.signedIn) {
+    await auth.signIn(to.fullPath);
+    return false; // the browser is on its way to the identity provider
+  }
+  // Only so that nobody lands on an empty page; the API decides who may do what.
+  const { role } = to.meta;
+  return !role || auth.me?.roles.includes(role) ? true : "/no-access";
 });
 
 router.afterEach((to) => {

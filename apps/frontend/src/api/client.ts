@@ -44,6 +44,15 @@ export const api = createClient<paths>({
 });
 api.use(signIn);
 
+/** The API names a wrong field like its own class does: "DeliveryAddress". */
+const camelCase = (errors: Record<string, string[]>) =>
+  Object.fromEntries(
+    Object.entries(errors).map(([name, messages]) => [
+      name.charAt(0).toLowerCase() + name.slice(1),
+      messages,
+    ]),
+  );
+
 /** The data of an answer; everything else is thrown as a Problem. */
 export async function call<T>(
   answer: Promise<{ data?: T; error?: unknown; response: Response }>,
@@ -72,7 +81,7 @@ export async function call<T>(
   throw new Problem(
     result.response.status,
     problem.code,
-    problem.errors,
+    camelCase(problem.errors ?? {}),
     problem.orderId,
   );
 }

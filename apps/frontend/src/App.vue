@@ -1,21 +1,31 @@
 <script setup lang="ts">
 import { mdiAccountCircleOutline, mdiCartOutline } from "@mdi/js";
-import { shallowRef, watch } from "vue";
+import { computed, shallowRef, watch } from "vue";
 import { useRoute } from "vue-router";
 import ErrorNote from "./components/ErrorNote.vue";
+import { startLive } from "./live";
 import { useAuth } from "./stores/auth";
 import { useCart } from "./stores/cart";
 
 const auth = useAuth();
 const cart = useCart();
 const route = useRoute();
+const pages = computed(() => [
+  { to: "/orders", title: "My orders" },
+  ...(auth.isStaff ? [{ to: "/board", title: "Order board" }] : []),
+  ...(auth.isAdmin ? [{ to: "/admin", title: "Admin" }] : []),
+]);
 const error = shallowRef<unknown>(null);
+
+let stopLive: () => void = () => undefined;
 
 watch(
   () => auth.signedIn,
   (signedIn) => {
     cart.forget();
+    stopLive();
     if (signedIn) {
+      stopLive = startLive(() => auth.user?.access_token);
       cart.load().catch(() => undefined); // the checkout page asks again, and shows the problem
     }
   },
@@ -39,7 +49,14 @@ async function attempt(action: () => Promise<void>) {
         <router-link to="/" class="brand">Dishpatch</router-link>
       </v-app-bar-title>
       <template v-if="auth.signedIn">
-        <v-btn to="/orders" variant="text">My orders</v-btn>
+        <v-btn
+          v-for="page in pages"
+          :key="page.to"
+          :to="page.to"
+          variant="text"
+          class="d-none d-sm-inline-flex"
+          >{{ page.title }}</v-btn
+        >
         <v-btn
           to="/checkout"
           variant="text"
@@ -65,6 +82,13 @@ async function attempt(action: () => Promise<void>) {
             <v-list-item
               :title="auth.me?.displayName ?? ''"
               :subtitle="auth.me?.restaurant?.name ?? ''"
+            />
+            <v-list-item
+              v-for="page in pages"
+              :key="page.to"
+              :to="page.to"
+              :title="page.title"
+              class="d-sm-none"
             />
             <v-list-item title="Sign out" @click="attempt(auth.signOut)" />
           </v-list>
