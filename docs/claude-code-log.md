@@ -19,3 +19,18 @@ wrong.
 
 - **Done alone:** the empty first commit on `main`, the content of `CLAUDE.md`, the README skeleton and these docs, the
   GitHub settings copied from Timeledger.
+
+## A1: the .NET skeleton
+
+- **Done alone:** the whole phase. The .NET SDK was installed in `~/.dotnet`.
+- **Went wrong, and found by a check:**
+  - the lock files did not know the runtime identifier, so the locked restore failed in the image build;
+  - the trace test failed although the service was right: the test's own HTTP client was traced too, and replaced the
+    `traceparent` header;
+  - a metric name in a test was a guess (`..._total`), and wrong;
+  - the first smoke test had three faults of its own. One was found only by reading it again: a log line that is not
+    JSON would have passed.
+- **Unsure:**
+  - whether hiding the path of a 404 is worth it: it is safer for the triage, but a person who looks for a wrong link
+    sees less;
+  - `X-Forwarded-For` behind CloudFront is reasoned, not measured. It can only be measured on the platform.

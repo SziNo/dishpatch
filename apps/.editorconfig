@@ -1,0 +1,32 @@
+# apps/ is copied into another repository alone, so it has its own complete settings.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+[*.cs]
+indent_size = 4
+max_line_length = 120
+csharp_style_namespace_declarations = file_scoped:warning
+csharp_using_directive_placement = outside_namespace:warning
+csharp_prefer_braces = true:warning
+dotnet_sort_system_directives_first = true
+dotnet_style_require_accessibility_modifiers = always:warning
+# Unused usings fail the build.
+dotnet_diagnostic.IDE0005.severity = warning
+# "Shared" is a keyword only in Visual Basic, and every project here is C#.
+dotnet_diagnostic.CA1716.severity = none
+# A log line may have fields that its short message does not repeat (the request log).
+dotnet_diagnostic.SYSLIB1015.severity = none
+
+[**/tests/**.cs]
+# Test names read like sentences, with underscores.
+dotnet_diagnostic.CA1707.severity = none
+
+[*.md]
+trim_trailing_whitespace = false

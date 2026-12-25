@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/shared/">
+    <Project Path="shared/src/Dishpatch.Shared/Dishpatch.Shared.csproj" />
+    <Project Path="shared/tests/Dishpatch.Shared.Tests/Dishpatch.Shared.Tests.csproj" />
+  </Folder>
+  <Folder Name="/api/">
+    <Project Path="api/src/Dishpatch.Api/Dishpatch.Api.csproj" />
+    <Project Path="api/tests/Dishpatch.Api.Tests/Dishpatch.Api.Tests.csproj" />
+  </Folder>
+</Solution>

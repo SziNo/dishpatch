@@ -101,3 +101,89 @@ The rule from `.gitignore` that keeps secrets out, and still lets the examples i
 ```
 
 The order matters: the last matching line wins, so `!*.example` has to come after `.env.*`.
+
+## A1: the .NET skeleton
+
+### What was built
+
+- The solution under `apps/`: the shared library, `api` with `GET /api/version`, and a test project for each.
+- The platform contract in the shared library: settings, JSON logs, the request log, the management port, problem+json,
+  metrics, traces, the client's IP, `HEAD`, the graceful shutdown. [`apps/shared/README.md`](../apps/shared/README.md) is
+  the reference for the names.
+- The `api` image, a smoke test for any image, and a script that measures the start.
+- The CI with three jobs: `backend`, `image` and `lint`.
+
+### Decisions
+
+- **The connection's port decides what is management**, not `RequireHost("*:8081")`. That one reads the `Host` header, so
+  a client could reach `/metrics` on the public port by writing `Host: x:8081`.
+- **Our own JSON log formatter.** The built-in one nests the fields under `State` and the trace id under `Scopes`, and
+  its scopes hold the raw request path. Rejected: Serilog, one more dependency for about a hundred lines.
+- **What a client types stays out of logs and spans**, not only order notes: the path, the query, the user agent, the
+  host, an unknown HTTP method, and an `X-Request-Id` that is not a UUID. Server spans keep a fixed list of attributes, so
+  a new attribute in a library update is dropped until somebody allows it. The cost: a 404 does not say which path was
+  asked for.
+- **Probes and scrapes are not in the request metrics.** They are quick and frequent, and would improve the p95.
+- **The runtime metrics come from .NET's own `System.Runtime` meter**, without one more package.
+- **Settings stop at the first start, with every problem at once**, and `appsettings.json` is not read at all.
+- **NuGet advisories are warnings, not errors.** A new advisory would otherwise stop unrelated pull requests.
+  Dependabot's alerts follow them up.
+- **The `image` job builds from a copy of `apps/` outside the repository** (`git archive`), exactly what the platform
+  will do. The text check for `../` runs too, because its message is clearer.
+- **xunit.v3 on Microsoft.Testing.Platform**, chosen in `global.json`.
+
+### Results
+
+Measured on 2026-12-25 on the developer's machine (WSL2), 7 starts each, 256 MB of memory:
+
+| Image                    | Size   | Ready, 1 CPU (median) | Ready, 0.25 CPU (median) |
+| ------------------------ | ------ | --------------------- | ------------------------ |
+| with ReadyToRun (chosen) | 186 MB | 438 ms                | 1173 ms                  |
+| without                  | 183 MB | 468 ms                | 1351 ms                  |
+
+```bash
+apps/scripts/measure-startup.sh dishpatch-api:local 7 1      # and 0.25 instead of 1
+```
+
+- "Ready" is the time from `docker start` to the first 200 on `/readyz`. The memory after the start was 22 to 24 MiB in
+  every case.
+- **ReadyToRun helps only a little here** (30 ms with one CPU): the framework in the base image is already compiled
+  ahead of time, and our own code is still small. It is kept because it costs 3 MB, and is measured again in A10.
+- Native AOT was not tried for `api`: EF Core comes in A2, and its support for AOT is still experimental. The candidate
+  is `payment-provider` (A4b).
+- To see whether the tests notice a mistake, six were made on purpose in copies of the code: the port check by `Host`, no
+  cleaning of the spans, probes counted in the metrics, no explicit `UseRouting`, no exception handler, and an ignored
+  `X-Request-Id`. Each one made at least one test fail.
+
+### For the platform
+
+- `DISHPATCH_TRUSTED_PROXIES` must also hold **CloudFront's ranges**. With only the private ranges, the last untrusted
+  address is CloudFront's, and `ip` shows that instead of the customer's.
+- A short `preStop` sleep is needed before SIGTERM (see the shared README).
+
+### The code, with its comments
+
+The order of the middleware, from `DishpatchDefaults.cs`:
+
+```csharp
+// First: the management port leaves the pipeline here, without a request log.
+app.UseManagementPort(settings);
+app.UseForwardedHeaders();
+app.UseMiddleware<RequestIdMiddleware>();
+// Outside the exception handler, so it sees the final status.
+app.UseMiddleware<RequestLogMiddleware>();
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+// Before routing. The explicit UseRouting matters: without it WebApplication would route first.
+app.UseMiddleware<HeadMiddleware>();
+app.UseRouting();
+```
+
+The route of a failed request, from `RequestInfo.cs`:
+
+```csharp
+// The exception handler clears the request's endpoint, but keeps the original one in its
+// feature, so a failed request still has its template.
+var endpoint = context.Features.Get<IExceptionHandlerFeature>()?.Endpoint ?? context.GetEndpoint();
+return (endpoint as RouteEndpoint)?.RoutePattern.RawText ?? Unmatched;
+```

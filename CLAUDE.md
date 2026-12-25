@@ -37,6 +37,11 @@ This replaces the "wait for my OK before every phase" and "stop after every phas
   what is left.
 - Commits for this repository use `SziNo <91330415+SziNo@users.noreply.github.com>` (set in the local git config).
 
+## Tool versions
+
+- **.NET:** the SDK in `apps/global.json`, installed in `~/.dotnet`. A non-interactive shell does not find it: start with
+  `export PATH=$HOME/.dotnet:$PATH`, and run `dotnet` from `apps/`.
+
 ## Checks before every pull request
 
 | Area              | Checks                                                                                            |

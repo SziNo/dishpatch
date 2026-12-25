@@ -1,0 +1,115 @@
+using System.Globalization;
+using System.Net;
+using Microsoft.Extensions.Configuration;
+
+namespace Dishpatch.Shared.Settings;
+
+/// <summary>
+/// Reads settings by their environment variable's name and collects the problems instead of
+/// stopping at the first one. An empty value counts as "not set". A problem names the variable but
+/// never repeats its value: the same reader will read passwords.
+/// </summary>
+public sealed class SettingsReader(IConfiguration configuration)
+{
+    private readonly List<string> _problems = [];
+
+    public int WholeNumber(string name, int fallback, int min, int max)
+    {
+        var text = Text(name);
+        if (text is null)
+        {
+            return fallback;
+        }
+
+        if (int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value)
+            && value >= min && value <= max)
+        {
+            return value;
+        }
+
+        _problems.Add($"{name} must be a whole number from {min} to {max}");
+        return fallback;
+    }
+
+    public T Choice<T>(string name, T fallback)
+        where T : struct, Enum
+    {
+        var text = Text(name);
+        if (text is null)
+        {
+            return fallback;
+        }
+
+        // Enum.TryParse would also take a number, so compare the names.
+        foreach (var value in Enum.GetValues<T>())
+        {
+            if (string.Equals(value.ToString(), text, StringComparison.OrdinalIgnoreCase))
+            {
+                return value;
+            }
+        }
+
+        _problems.Add($"{name} must be one of {string.Join(", ", Enum.GetNames<T>())}");
+        return fallback;
+    }
+
+    /// <summary>A comma-separated list of networks in CIDR form.</summary>
+    public IReadOnlyList<IPNetwork> Networks(string name, string fallback)
+    {
+        var networks = new List<IPNetwork>();
+        foreach (var part in (Text(name) ?? fallback).Split(',', StringSplitOptions.TrimEntries))
+        {
+            if (IPNetwork.TryParse(part, out var network))
+            {
+                networks.Add(network);
+            }
+            else
+            {
+                _problems.Add($"{name} must be a comma-separated list of networks, like 10.0.0.0/8");
+                break;
+            }
+        }
+
+        return networks;
+    }
+
+    public Uri? OptionalHttpUrl(string name)
+    {
+        var text = Text(name);
+        if (text is null)
+        {
+            return null;
+        }
+
+        if (Uri.TryCreate(text, UriKind.Absolute, out var url) && url.Scheme is "http" or "https")
+        {
+            return url;
+        }
+
+        _problems.Add($"{name} must be an absolute http or https URL");
+        return null;
+    }
+
+    /// <summary>A rule about more than one setting.</summary>
+    public void Require(bool condition, string problem)
+    {
+        if (!condition)
+        {
+            _problems.Add(problem);
+        }
+    }
+
+    public void ThrowIfInvalid()
+    {
+        if (_problems.Count > 0)
+        {
+            throw new SettingsException(_problems);
+        }
+    }
+
+    private string? Text(string name)
+    {
+        var text = configuration[name];
+        return string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+    }
+}

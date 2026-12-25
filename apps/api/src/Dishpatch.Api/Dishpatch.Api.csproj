@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <!-- Compiled ahead of time for a quicker start. It is set here, not only in the Dockerfile, so
+         that the restore (and CI's cache) has its compiler. -->
+    <PublishReadyToRun Condition="'$(PublishReadyToRun)' == ''">true</PublishReadyToRun>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../shared/src/Dishpatch.Shared/Dishpatch.Shared.csproj" />
+  </ItemGroup>
+</Project>
