@@ -1,0 +1,61 @@
+# Dishpatch
+
+Food ordering and delivery for a city: customers order from restaurants, an external provider takes the payment, the
+kitchen prepares the order, a courier delivers it, and the customer follows every step live.
+
+It is not a real marketplace (no real payments, no real maps). It exists to be **watched, loaded, broken and
+repaired**: several services, queues, a cache and live connections, with one trace per order, faults that can be
+switched on from configuration, and a catalog of incidents with their known causes.
+
+## Status
+
+Work in progress, built phase by phase. Each phase is one or two pull requests.
+
+| Phase | What                                                                          | Status      |
+| ----- | ----------------------------------------------------------------------------- | ----------- |
+| A0    | the repository, the docs                                                      | in review   |
+| A1    | the .NET skeleton, `api` with its image, minimal CI, the ruleset's checks     | not started |
+| A2    | data model, migrations, the setup SQL and the database roles, `seed-demo`     | not started |
+| A3    | sign-in, Keycloak, roles, staff and their restaurant                          | not started |
+| A4a   | restaurants, menus with the cache, the admin API                              | not started |
+| A4b   | cart, checkout, `payment-provider`, the resilient payment call                | not started |
+| A5a   | the outbox and its relay, the queues, `kitchen-worker`                        | not started |
+| A5b   | `dispatch-worker`, the order board API, one order as one trace                | not started |
+| A6    | live tracking with SignalR and the Valkey backplane                           | not started |
+| A7    | frontend: sign-in, restaurants, menu, cart, checkout, the OpenAPI drift check | not started |
+| A8    | frontend: live tracking, the order board, the admin area                      | not started |
+| A9    | fault injection, the load generator, the first incident scenarios             | not started |
+| A10   | the full local stack with observability, the complete CI, measurements        | not started |
+| A11   | the incident catalog, the runbooks, the "Before the platform" list            | not started |
+
+## Stack
+
+- Backend: .NET 10, ASP.NET Core (minimal APIs), SignalR, EF Core 10 with Npgsql, Polly, OpenTelemetry.
+- Data: PostgreSQL 18, Valkey, Amazon SQS (ElasticMQ locally).
+- Identity: any OpenID Connect provider (Keycloak locally, Amazon Cognito on the platform).
+- Frontend: Vue 3 with TypeScript, Vite, Pinia, Vuetify.
+- Load: k6.
+
+## Layout
+
+```text
+apps/api/               the REST API and the SignalR hub    (from A1)
+apps/shared/            the shared .NET library             (from A1)
+apps/payment-provider/  the simulated payment service       (from A4b)
+apps/kitchen-worker/    accepts and prepares orders         (from A5a)
+apps/dispatch-worker/   delivers orders                     (from A5b)
+apps/frontend/          the Vue app                         (from A7)
+apps/loadgen/           the load generator                  (from A9)
+docs/                   brief, notes, questions, the log
+```
+
+## Documentation
+
+- [`docs/project-brief.md`](docs/project-brief.md): the brief the project started from.
+- [`docs/project-notes.md`](docs/project-notes.md): what was built, why, and how, phase by phase.
+- [`docs/project-questions.md`](docs/project-questions.md): check questions about each phase.
+- [`docs/claude-code-log.md`](docs/claude-code-log.md): the honest log of the work with Claude Code.
+
+## License
+
+[MIT](LICENSE)
