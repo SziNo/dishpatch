@@ -68,7 +68,7 @@ public sealed class FlowTests(DemoDatabase demo) : IAsyncLifetime
     [Fact]
     public async Task Staff_say_no_and_the_money_goes_back()
     {
-        await Kitchen(speed: 4); // the simulation would wait 30 seconds for the staff
+        await Kitchen(speed: 2); // the simulation would wait a minute for the staff
         var row = (await demo.Database.Query(
             "dishpatch_api",
             """

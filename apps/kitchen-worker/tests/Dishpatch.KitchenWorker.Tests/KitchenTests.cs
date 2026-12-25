@@ -52,7 +52,7 @@ public sealed class KitchenTests(DemoDatabase demo) : IAsyncLifetime
     [Fact]
     public async Task Staff_decide_about_an_order_and_a_late_decision_changes_nothing()
     {
-        await Serve(speed: 4); // the simulation would wait 30 seconds for the staff
+        await Serve(speed: 2); // the simulation would wait a minute for the staff
         var (cooked, refused) = (Guid.NewGuid(), Guid.NewGuid());
 
         // The commands are there before the orders: they fail first, and come back.
@@ -126,6 +126,7 @@ public sealed class KitchenTests(DemoDatabase demo) : IAsyncLifetime
     [Fact]
     public async Task A_worker_that_stops_takes_no_message_with_it()
     {
+        await _queues.HideFor("kitchen", 120);
         var old = await Serve();
         await Eventually.True(async () => (await old.Management.GetAsync("/readyz", Cancel)).IsSuccessStatusCode);
         var stopped = old.Terminate();
@@ -136,8 +137,8 @@ public sealed class KitchenTests(DemoDatabase demo) : IAsyncLifetime
 
         var next = await Serve();
 
-        // Sooner than the 30 seconds in which a lost message would come back.
-        await _queues.Receive("status", Of(order), 3, seconds: 10);
+        // A lost message would come back only after 120 seconds.
+        await _queues.Receive("status", Of(order), 3, seconds: 60);
     }
 
     [Fact]

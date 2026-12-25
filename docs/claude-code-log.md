@@ -91,4 +91,6 @@ wrong.
 
 - **Done alone:** the whole phase.
 - **Unsure, went on with a default:** how long the simulation waits for people at the order board (120 seconds).
+- **Went wrong in CI:** a test gave a worker 10 seconds, and CI was slower. The same failure came up locally with 14 copies of the
+  test on two cores: no message was lost, only the time was short. The test now has room, and still catches the mistake.
 - **Corrected by itself:** the capture's test could not fail at first, because the quick retries hid the failure.
