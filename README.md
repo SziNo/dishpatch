@@ -25,7 +25,7 @@ Work in progress, built phase by phase. Each phase is one or two pull requests.
 | A7    | frontend: sign-in, restaurants, menu, cart, checkout, the OpenAPI drift check | done        |
 | A8    | frontend: live tracking, the order board, the admin area                      | done        |
 | A9a   | fault injection in every service                                              | done        |
-| A9b   | the load generator, the first incident scenarios                              | not started |
+| A9b   | the load generator, the first incident scenarios                              | done        |
 | A10   | the full local stack with observability, the complete CI, measurements        | not started |
 | A11   | the incident catalog, the runbooks, the "Before the platform" list            | not started |
 
@@ -47,7 +47,7 @@ apps/kitchen-worker/    accepts and prepares orders         (from A5a)
 apps/dispatch-worker/   delivers orders                     (from A5b)
 apps/frontend/          the Vue app                         (from A7)
 apps/loadgen/           the load generator                  (from A9)
-docs/                   brief, notes, questions, the log
+docs/                   brief, notes, questions, the log, the incident catalog
 ```
 
 ## Run it
@@ -67,6 +67,8 @@ restaurant, and `admin`. The password of each is `dishpatch`. The frontend:
 cd apps/frontend && npm ci && npm run dev    # http://localhost:5173
 ```
 
+To send simulated customers, or to break something on purpose, see `apps/loadgen/README.md` and `docs/incidents/`.
+
 ## Documentation
 
 - [`apps/api/README.md`](apps/api/README.md): the API: endpoints, tests, the image.
@@ -75,6 +77,8 @@ cd apps/frontend && npm ci && npm run dev    # http://localhost:5173
 - [`apps/kitchen-worker/README.md`](apps/kitchen-worker/README.md),
   [`apps/dispatch-worker/README.md`](apps/dispatch-worker/README.md) and
   [`apps/payment-provider/README.md`](apps/payment-provider/README.md): the simulations.
+- [`apps/loadgen/README.md`](apps/loadgen/README.md): the simulated customers and their profiles.
+- [`docs/incidents/`](docs/incidents/README.md): failures on purpose, each with its real cause and measured numbers.
 - [`apps/db/README.md`](apps/db/README.md): the roles, the setup SQL, the schemas, new migrations.
 - [`docs/project-brief.md`](docs/project-brief.md): the brief the project started from.
 - [`docs/project-notes.md`](docs/project-notes.md): what was built, why, and how, phase by phase.

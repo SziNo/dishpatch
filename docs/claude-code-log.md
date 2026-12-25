@@ -135,3 +135,11 @@ wrong.
 - **Went wrong, and is older than this phase:** two tests used the same dish, and one of them switched it off. The new tests changed the
   order, so it came to light.
 - **Unsure:** the size of the defaults (8 seconds, 60 MB a minute). The measured incidents will show whether they are good.
+
+## A9b: the load generator and the first incidents
+
+- **Done alone:** the load generator, the script that measures, five scenarios.
+- **Went wrong:** the first version tried to sign in a thousand times a second while Keycloak was starting. It waits five seconds now.
+- **Found while measuring:** a version that is not ready takes messages from the queue. It is an open question in the notes.
+- **Measured again:** the first run of the slow kitchen was thrown away, because the bad deploy was tried at the same time.
+- **Not tested here:** the sign-in of the load generator at the real Cognito; the profiles `rush` and `spike` in full length.

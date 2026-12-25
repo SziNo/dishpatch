@@ -74,5 +74,12 @@ for round in first second; do
     exit 1
   fi
   echo "PASS  the order went through the kitchen to the door: $steps"
+
+  # The simulated customers: this profile ends with an error if anything goes wrong, or if nobody hears a live message.
+  if [[ "$round" == first ]]; then
+    load=$(DISHPATCH_LOAD_PROFILE=smoke DISHPATCH_LOAD_MINUTES=0.4 "${compose[@]}" run --rm loadgen 2>&1) ||
+      { "${compose[@]}" logs --no-color --tail 50; echo "$load"; echo "FAIL  the load generator"; exit 1; }
+    echo "PASS  the load generator: $(grep -E 'orders_placed\.' <<<"$load" | tr -s ' .')"
+  fi
   "${compose[@]}" down --timeout 10 >/dev/null 2>&1 # the volume stays
 done

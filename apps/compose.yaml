@@ -152,6 +152,8 @@ services:
       context: .
       dockerfile: payment-provider/Dockerfile
     environment: *faults
+    ports:
+      - 127.0.0.1:8082:8081 # the metrics
     volumes:
       - ${DISHPATCH_FAULTS_FOLDER:-./faults}:/faults:ro
 
@@ -169,6 +171,8 @@ services:
       DISHPATCH_DB_PASSWORD: kitchen-local-only
       DISHPATCH_SIMULATION_SPEED: ${DISHPATCH_SIMULATION_SPEED:-1}
       DISHPATCH_STAFF_WAIT_SECONDS: ${DISHPATCH_STAFF_WAIT_SECONDS:-120}
+    ports:
+      - 127.0.0.1:8083:8081
     volumes:
       - ${DISHPATCH_FAULTS_FOLDER:-./faults}:/faults:ro
 
@@ -185,6 +189,8 @@ services:
       <<: [*database, *queues, *faults]
       DISHPATCH_DB_PASSWORD: dispatch-local-only
       DISHPATCH_SIMULATION_SPEED: ${DISHPATCH_SIMULATION_SPEED:-1}
+    ports:
+      - 127.0.0.1:8084:8081
     volumes:
       - ${DISHPATCH_FAULTS_FOLDER:-./faults}:/faults:ro
 
@@ -211,6 +217,20 @@ services:
     ports:
       - 127.0.0.1:8080:8080
       - 127.0.0.1:8081:8081
+
+  # The simulated customers of scripts/load.sh; "up" does not start them.
+  loadgen:
+    <<: *hardened
+    profiles: [load]
+    image: dishpatch-loadgen:local
+    build:
+      context: .
+      dockerfile: loadgen/Dockerfile
+    network_mode: host # as for the browser: the sign-in works only on the developer's addresses
+    environment:
+      DISHPATCH_LOAD_PROFILE: ${DISHPATCH_LOAD_PROFILE:-smoke}
+      DISHPATCH_LOAD_MINUTES: ${DISHPATCH_LOAD_MINUTES:-}
+      DISHPATCH_LOAD_FAVOURITE_DISH: ${DISHPATCH_LOAD_FAVOURITE_DISH:-}
 
   # The browser of scripts/browser-check.sh; "up" does not start it. The version is the one of
   # @playwright/test in frontend/package.json.

@@ -956,3 +956,47 @@ From `ApiFaults.cs`:
 // The mistake itself: the thread waits and does nothing, instead of going back to the pool.
 Task.Delay(block.Delay).Wait();
 ```
+
+## A9b: the load generator and the first incidents
+
+**What:** `apps/loadgen/` (k6 scripts in an image, four profiles), `scripts/load.sh`, `scripts/incident.py`, and five measured scenarios
+in `docs/incidents/`.
+
+### Decisions
+
+| Decision                                                                 | Why                                                                                                    | Rejected                               |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ | -------------------------------------- |
+| visitors come at a rate, and do not wait for each other                  | a slow site does not have fewer visitors in real life; a fixed number of users would hide the overload | a fixed number of users for everything |
+| each customer is exactly one virtual user                                | a cart belongs to a customer; two users with one cart would make errors of their own                   | many users with five accounts          |
+| sign-in through the provider's form, with the code flow and PKCE         | no special client and no weaker way in                                                                 | the password grant                     |
+| only the profile `smoke` can fail                                        | under a fault, errors are the result we look for                                                       | thresholds everywhere                  |
+| `load.env`: five times the speed, 10 seconds for the staff               | Szino's decision: a scenario must not take long                                                        | the normal speed                       |
+| a script measures the incidents from `/metrics`                          | the same numbers for everybody, before the observability stack comes in A10                            | reading numbers from a screen          |
+| the workers' management ports are open on `127.0.0.1` in the local stack | the script and a developer can read their metrics                                                      | a helper container inside the network  |
+
+### What the measuring showed
+
+- **A pod that is not ready still takes messages from the queue.** With a wrong database host the new version gets no HTTP requests, but it
+  takes status messages, fails, and holds each one back for 30 seconds. See `docs/incidents/bad-deploy.md`.
+- **Open question for Szino:** should a consumer stop while its own `/readyz` fails? It is a small change and would make a bad deploy
+  harmless. The default for now: it stays, because it is a realistic failure and a good test for the AI.
+
+### For the platform
+
+- `DISHPATCH_LOAD_URL`, `DISHPATCH_LOAD_CUSTOMERS`, `DISHPATCH_LOAD_PASSWORD` (from a secret) and `DISHPATCH_LOAD_REDIRECT_URL` have to be set.
+- To check there: whether the load generator can sign in at the real Cognito, whose form has other fields than Keycloak's.
+- The incident catalog tells the answers. The AI under test must not read `docs/incidents/`.
+
+### The code, with its comments
+
+From `main.js`:
+
+```js
+// Arrivals, not a number of users: real people do not wait for others when the site is slow.
+```
+
+From `sign-in.js`:
+
+```js
+sleep(5); // somebody who cannot sign in does not try a hundred times a second
+```
