@@ -3,22 +3,36 @@ using Dishpatch.Data;
 using Dishpatch.Data.Model;
 using Dishpatch.Messaging;
 using Dishpatch.Messaging.Messages;
+using Dishpatch.Shared.Faults;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dishpatch.KitchenWorker;
 
 /// <summary>Paid orders become tickets, and the staff's decisions change them.</summary>
-internal sealed class KitchenMessages(DishpatchDbContext database, Tickets tickets, TimeProvider time) : IMessageHandler
+internal sealed class KitchenMessages(DishpatchDbContext database, Tickets tickets, FaultSwitch faults, TimeProvider time) : IMessageHandler
 {
-    public Task Handle(ReceivedMessage message, CancellationToken cancel) => message.Type switch
+    public async Task Handle(ReceivedMessage message, CancellationToken cancel)
     {
-        OrderPaid.Type => Open(message.Read<OrderPaid>(), cancel),
-        KitchenCommand.Type => Obey(message.Read<KitchenCommand>(), cancel),
-        _ => throw new InvalidOperationException("The kitchen does not know this type of message"),
-    };
+        if (faults.Hits(FaultCatalog.KitchenSlow, out var slow))
+        {
+            await Task.Delay(slow.Delay, cancel);
+        }
+
+        await (message.Type switch
+        {
+            OrderPaid.Type => Open(message.Read<OrderPaid>(), cancel),
+            KitchenCommand.Type => Obey(message.Read<KitchenCommand>(), cancel),
+            _ => throw new InvalidOperationException("The kitchen does not know this type of message"),
+        });
+    }
 
     private async Task Open(OrderPaid order, CancellationToken cancel)
     {
+        if (faults.Active(FaultCatalog.KitchenPoison) is { DishId: { } dish } && order.Lines.Any(line => line.DishId == dish))
+        {
+            throw new InvalidOperationException($"No recipe for the dish {dish}");
+        }
+
         var now = time.GetUtcNow();
         // A message that comes again finds its ticket and changes nothing.
         await database.Database.ExecuteSqlAsync(

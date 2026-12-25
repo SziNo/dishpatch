@@ -21,6 +21,8 @@ line per problem; the line names the variable and never repeats its value.
 | `DISHPATCH_LOG_LEVEL`                | `Information`                   | `Trace`, `Debug`, `Information`, `Warning`, `Error` or `Critical` |
 | `DISHPATCH_SHUTDOWN_TIMEOUT_SECONDS` | `25`                            | how long running requests may take after SIGTERM                  |
 | `DISHPATCH_TRUSTED_PROXIES`          | loopback and the private ranges | networks (CIDR, comma-separated) whose `X-Forwarded-For` counts   |
+| `DISHPATCH_FAULTS_ENABLED`           | `false`                         | the master switch of the faults; without it the file is not read  |
+| `DISHPATCH_FAULTS_FILE`              |                                 | the fault file; required when the master switch is on             |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`        | not set: tracing is off         | where the traces go, for example `http://localhost:4317`          |
 
 The OpenTelemetry SDK reads its other standard variables itself, for example `OTEL_EXPORTER_OTLP_PROTOCOL`
@@ -71,6 +73,46 @@ not put user input into an exception's message.
 
 Probes and scrapes do not count in the `http_server_*` metrics. A service's own meters are named `Dishpatch.<Something>`
 and are exported without further setup.
+
+## Faults
+
+Failures on purpose, for practice. They are switched **only** by a file, never by an HTTP endpoint. All the services can share one
+file; each takes its own faults from it:
+
+```json
+{
+  "payment.latency": { "enabled": true, "share": 0.5, "delayMs": 8000 },
+  "kitchen.poison": {
+    "enabled": false,
+    "dishId": "00000000-0000-0000-0000-000000000000"
+  }
+}
+```
+
+| Fault                   | Service                          | Settings (default)             | What happens                                                   |
+| ----------------------- | -------------------------------- | ------------------------------ | -------------------------------------------------------------- |
+| `payment.latency`       | `payment-provider`               | `share` (1), `delayMs` (8000)  | answers come late                                              |
+| `payment.errors`        | `payment-provider`               | `share` (1)                    | answers are a 500                                              |
+| `payment.down`          | `payment-provider`               |                                | the connection breaks without an answer                        |
+| `db.slow-query`         | `api`                            | `share` (1), `delayMs` (5000)  | the restaurant list holds a connection in a slow query         |
+| `db.pool-leak`          | `api`                            | `perMinute` (30)               | connections are taken from the pool and not given back         |
+| `cache.disabled`        | `api`                            |                                | menus always come from the database                            |
+| `memory.leak`           | any, `service` (`dishpatch-api`) | `perMinute` (60)               | so many megabytes more in each minute                          |
+| `cpu.burn`              | `api`                            | `share` (1), `delayMs` (200)   | a request keeps a processor busy                               |
+| `threadpool.starvation` | `api`                            | `share` (1), `delayMs` (2000)  | a request blocks its thread and does nothing                   |
+| `signalr.drop`          | `api`                            | `share` (0.5), `perMinute` (6) | so many times a minute, a share of the live connections is cut |
+| `kitchen.poison`        | `kitchen-worker`                 | `dishId` (required)            | an order with this dish fails until it is a dead letter        |
+| `kitchen.slow`          | `kitchen-worker`                 | `share` (1), `delayMs` (20000) | a message takes long                                           |
+| `dispatch.stuck`        | `dispatch-worker`                |                                | couriers on the way never arrive                               |
+
+- `share` is more than 0 and at most 1; `delayMs` is from 1 to 25000; `perMinute` is from 1 to 6000.
+- The file is read every two seconds. When a fault goes off, what it held (memory, connections) is given back.
+- **A wrong file** (an unknown name or setting, a value out of its range) stops the start. Later it changes nothing, and one line
+  with the level `error` tells why.
+- **Mount the folder, not the file.** Kubernetes does not renew a ConfigMap that is mounted with `subPath`, and Docker keeps showing
+  the old file when an editor replaces it.
+- **What can be seen:** the metric `dishpatch_faults_active{fault="..."}` (1 or 0, only with the master switch on), and a log line of
+  `Dishpatch.Shared.Faults.FaultSwitch` when a fault goes on or off.
 
 ## Behaviour
 

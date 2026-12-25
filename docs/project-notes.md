@@ -911,3 +911,48 @@ From `Kitchen.cs`:
 ```csharp
 new(reader.WholeNumber("DISHPATCH_STAFF_WAIT_SECONDS", 120, 0, 3600));
 ```
+
+## A9a: faults on purpose
+
+**What:** 13 named faults in the four services, switched by a file. The table is in `apps/shared/README.md`.
+
+### Decisions
+
+| Decision                                                        | Why                                                                                                                         | Rejected                                      |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| one catalog and one file format for all the services            | the platform needs one ConfigMap, and a typing error is found by every service                                              | a file per service                            |
+| the file is read again every two seconds and compared           | Kubernetes changes a ConfigMap by turning a link to another folder, which a file watcher can miss                           | `IOptionsMonitor` with a file watcher         |
+| a wrong file stops the start, but changes nothing later         | a typing error must not look like "the fault is on, and nothing happens"; and it must not end an experiment that is running | ignoring unknown names                        |
+| the master switch off: the file is not even read                | nobody gets a fault by accident                                                                                             | only an empty file                            |
+| `delayMs` is at most 25 seconds                                 | a queue message is hidden for 30 seconds; a longer wait would be a second failure                                           | no limit                                      |
+| the slow query is a real `pg_sleep` on the request's connection | the connections pile up, as with a real slow query                                                                          | a wait in the code                            |
+| `payment.down` breaks the connection                            | it is what a client sees when the other side is gone                                                                        | a 503 answer, which is `payment.errors` again |
+
+### How it was checked
+
+- Every fault is tested through the real program: it goes on, and it has its effect. That the effect also ends is tested for the
+  payment, the pool, the blocked threads and the couriers.
+- The tests change the file as Kubernetes does it: a new folder, then the link is turned.
+- Mistakes made on purpose are caught: the file is read only once; the leaked connections are not returned; the couriers get stuck one step
+  too early.
+
+### For the platform
+
+- The ConfigMap is mounted as a folder, without `subPath`. The kubelet needs up to about a minute to renew it: a fault does not start
+  in the second of the commit.
+- An alert on `dishpatch_faults_active` would tell the answer to whoever investigates. Better leave it out of what the AI sees first.
+
+### The code, with its comments
+
+From `FaultSwitch.cs`:
+
+```csharp
+_seen = text; // also when it is wrong: one line in the log is enough
+```
+
+From `ApiFaults.cs`:
+
+```csharp
+// The mistake itself: the thread waits and does nothing, instead of going back to the pool.
+Task.Delay(block.Delay).Wait();
+```

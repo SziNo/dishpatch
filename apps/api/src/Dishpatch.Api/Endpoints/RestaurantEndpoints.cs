@@ -1,7 +1,9 @@
 using Dishpatch.Api.Caching;
+using Dishpatch.Api.Faults;
 using Dishpatch.Api.Restaurants;
 using Dishpatch.Data;
 using Dishpatch.Data.Model;
+using Dishpatch.Shared.Faults;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,8 +22,9 @@ internal static class RestaurantEndpoints
 
     /// <summary>Not in pages: one city has few restaurants, and the frontend searches in the whole list.</summary>
     private static async Task<Ok<List<RestaurantSummary>>> GetAll(
-        DishpatchDbContext database, CityClock clock, CancellationToken cancel)
+        DishpatchDbContext database, CityClock clock, FaultSwitch faults, CancellationToken cancel)
     {
+        await faults.SlowDown(database, cancel);
         var restaurants = await WithHours(database).OrderBy(r => r.Name).ThenBy(r => r.Id).ToListAsync(cancel);
         return TypedResults.Ok(restaurants.ConvertAll(restaurant => Summary(restaurant, clock)));
     }

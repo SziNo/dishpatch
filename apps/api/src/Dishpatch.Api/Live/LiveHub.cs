@@ -1,4 +1,5 @@
 using Dishpatch.Api.Auth;
+using Dishpatch.Api.Faults;
 using Dishpatch.Data.Model;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
@@ -24,7 +25,7 @@ public interface ILiveClient
 /// what it hears: the server puts it into its own groups. So there is no id to try.
 /// </summary>
 [Authorize]
-internal sealed class LiveHub(CurrentUser current) : Hub<ILiveClient>
+internal sealed class LiveHub(CurrentUser current, LiveConnections connections) : Hub<ILiveClient>
 {
     public static string Customer(Guid id) => $"customer:{id}";
 
@@ -39,6 +40,7 @@ internal sealed class LiveHub(CurrentUser current) : Hub<ILiveClient>
             await Groups.AddToGroupAsync(Context.ConnectionId, Restaurant(restaurantId), Context.ConnectionAborted);
         }
 
+        connections.Add(Context);
         await Clients.Caller.Ready();
         await base.OnConnectedAsync();
     }

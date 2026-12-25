@@ -35,6 +35,25 @@ public sealed class DispatchTests(DemoDatabase demo) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Stuck_couriers_never_arrive_until_the_fault_is_over()
+    {
+        using var faults = new FaultFolder();
+        var worker = await Serve(speed: 100, faults);
+        await faults.Switch(worker, "dispatch.stuck");
+        var order = Guid.NewGuid();
+        await _queues.Send("dispatch", "order.ready", new { orderId = order });
+
+        await Eventually.True(async () => await Status() == "on_the_way");
+        await Task.Delay(6000, TestContext.Current.CancellationToken);
+        Assert.Equal("on_the_way", await Status());
+
+        await faults.Off(worker, "dispatch.stuck");
+        await Eventually.True(async () => await Status() == "delivered");
+
+        async Task<string?> Status() => (await Sql($"SELECT status FROM dispatch.deliveries WHERE order_id = '{order}'")).SingleOrDefault();
+    }
+
+    [Fact]
     public async Task Every_courier_gets_an_order_before_one_gets_two()
     {
         await Serve(speed: 1);
@@ -51,7 +70,7 @@ public sealed class DispatchTests(DemoDatabase demo) : IAsyncLifetime
 
     private Task<List<string>> Sql(string sql) => demo.Database.Query("dishpatch_dispatch", sql, TestContext.Current.CancellationToken);
 
-    private async Task Serve(int speed)
+    private async Task<ServiceProcess> Serve(int speed, FaultFolder? faults = null)
     {
         var settings = demo.Database.Settings("DISHPATCH_DB_PASSWORD", "dishpatch_dispatch");
         foreach (var (name, value) in _queues.Settings("dispatch", "status"))
@@ -59,7 +78,14 @@ public sealed class DispatchTests(DemoDatabase demo) : IAsyncLifetime
             settings[name] = value;
         }
 
+        foreach (var (name, value) in faults?.Settings ?? [])
+        {
+            settings[name] = value;
+        }
+
         settings["DISHPATCH_SIMULATION_SPEED"] = $"{speed}";
-        _workers.Add(await ServiceProcess.Serve(Repository.DispatchWorker, settings, TestContext.Current.CancellationToken));
+        var worker = await ServiceProcess.Serve(Repository.DispatchWorker, settings, TestContext.Current.CancellationToken);
+        _workers.Add(worker);
+        return worker;
     }
 }

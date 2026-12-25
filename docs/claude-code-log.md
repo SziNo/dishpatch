@@ -124,3 +124,10 @@ wrong.
 - **Decided by Szino:** a CI job for the frontend, and the wait for the staff as a setting.
 - **Corrected by itself:** needless code in the frontend, written on a wrong guess about the API's answers.
 - **Went wrong, and was worth it:** a red browser check showed an empty page when the identity provider is away. Fixed.
+
+## A9a: faults on purpose
+
+- **Done alone:** the whole part, the names of the settings too.
+- **Went wrong:** the first test helper could not turn the link, because `File.Move` follows it. It uses `mv -T` now.
+- **Went wrong:** a test read `/metrics` too early: the exporter repeats its last answer for a short time.
+- **Unsure:** the size of the defaults (8 seconds, 60 MB a minute). The measured incidents will show whether they are good.

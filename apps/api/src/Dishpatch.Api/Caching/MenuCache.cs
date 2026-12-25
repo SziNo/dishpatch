@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Text.Json;
 using Dishpatch.Api.Restaurants;
+using Dishpatch.Shared.Faults;
 using StackExchange.Redis;
 
 namespace Dishpatch.Api.Caching;
@@ -10,7 +11,7 @@ namespace Dishpatch.Api.Caching;
 /// The menus in Valkey. The cache may fail at any moment and the menu still comes, from the
 /// database: slower, and the metrics show it.
 /// </summary>
-internal sealed class MenuCache(Valkey valkey, CacheSettings settings)
+internal sealed class MenuCache(Valkey valkey, CacheSettings settings, FaultSwitch faults)
 {
     private static readonly ActivitySource s_traces = new("Dishpatch.Cache");
     private static readonly Meter s_meter = new("Dishpatch.Cache");
@@ -20,6 +21,12 @@ internal sealed class MenuCache(Valkey valkey, CacheSettings settings)
     /// <param name="load">Reads the menu from the database; null when there is no such restaurant.</param>
     public async Task<Menu?> GetOrLoad(Guid restaurantId, Func<Task<Menu?>> load)
     {
+        if (faults.Active(FaultCatalog.CacheDisabled) is not null)
+        {
+            s_operations.Add(1, new("operation", "get"), new("result", "bypassed"));
+            return await load();
+        }
+
         Menu? menu = null;
         var result = await Call("get", async cache =>
         {

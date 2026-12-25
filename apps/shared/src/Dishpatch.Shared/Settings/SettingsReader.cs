@@ -54,6 +54,19 @@ public sealed class SettingsReader(IConfiguration configuration)
         return fallback;
     }
 
+    /// <summary>A switch that is off unless it says "true".</summary>
+    public bool Flag(string name)
+    {
+        var text = Text(name);
+        if (text is null || string.Equals(text, "false", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        Require(string.Equals(text, "true", StringComparison.OrdinalIgnoreCase), $"{name} must be true or false");
+        return true;
+    }
+
     public T Choice<T>(string name, T fallback)
         where T : struct, Enum
     {

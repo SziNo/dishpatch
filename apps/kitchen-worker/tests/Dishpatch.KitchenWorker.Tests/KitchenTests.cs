@@ -100,6 +100,27 @@ public sealed class KitchenTests(DemoDatabase demo) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_poisoned_dish_ends_in_the_dead_letters_and_a_slow_kitchen_only_waits()
+    {
+        using var faults = new FaultFolder();
+        var worker = await Serve(faults: faults);
+        var (poison, bad, good, late) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        await faults.Switch(worker, "kitchen.poison", $", \"dishId\": \"{poison}\"");
+        await _queues.Send("kitchen", "order.paid", Paid(bad, dish: poison));
+        await _queues.Send("kitchen", "order.paid", Paid(good));
+
+        await _queues.Receive("dispatch", Of(good), 1);
+        await Eventually.True(async () => await _queues.Depth("kitchen-dlq") == 1);
+        Assert.Empty(await Sql($"SELECT status FROM kitchen.tickets WHERE order_id = '{bad}'"));
+
+        await faults.Switch(worker, "kitchen.slow", ", \"delayMs\": 3000");
+        var start = System.Diagnostics.Stopwatch.GetTimestamp();
+        await _queues.Send("kitchen", "order.paid", Paid(late));
+        await _queues.Receive("dispatch", Of(late), 1);
+        Assert.InRange(System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalSeconds, 2.9, 25);
+    }
+
+    [Fact]
     public async Task Three_workers_never_do_a_step_twice()
     {
         await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => Serve(speed: 1000)));
@@ -196,20 +217,20 @@ public sealed class KitchenTests(DemoDatabase demo) : IAsyncLifetime
         Assert.True(!worker.Output.Contains("\"level\":\"error\"", StringComparison.Ordinal), worker.Output);
     }
 
-    private static object Paid(Guid order, bool staffed = false) => new
+    private static object Paid(Guid order, bool staffed = false, Guid? dish = null) => new
     {
         orderId = order,
         restaurantId = Guid.NewGuid(),
         preparationSeconds = 30,
         staffed,
-        lines = new[] { new { dishId = Guid.NewGuid(), quantity = 1 } },
+        lines = new[] { new { dishId = dish ?? Guid.NewGuid(), quantity = 1 } },
     };
 
     private static Func<System.Text.Json.JsonElement, bool> Of(Guid order) => body => body.GetProperty("orderId").GetGuid() == order;
 
     private Task<List<string>> Sql(string sql) => demo.Database.Query("dishpatch_kitchen", sql, Cancel);
 
-    private async Task<ServiceProcess> Serve(int speed = 100, string? kitchenUrl = null, int? staffWait = null)
+    private async Task<ServiceProcess> Serve(int speed = 100, string? kitchenUrl = null, int? staffWait = null, FaultFolder? faults = null)
     {
         var settings = demo.Database.Settings("DISHPATCH_DB_PASSWORD", "dishpatch_kitchen");
         foreach (var (name, value) in _queues.Settings("kitchen", "dispatch", "status"))
@@ -218,6 +239,11 @@ public sealed class KitchenTests(DemoDatabase demo) : IAsyncLifetime
         }
 
         settings["DISHPATCH_SIMULATION_SPEED"] = $"{speed}";
+        foreach (var (name, value) in faults?.Settings ?? [])
+        {
+            settings[name] = value;
+        }
+
         settings["DISHPATCH_STAFF_WAIT_SECONDS"] = $"{staffWait}";
         settings["DISHPATCH_QUEUE_KITCHEN_URL"] = kitchenUrl ?? _queues.Url("kitchen");
         var worker = await ServiceProcess.Serve(Repository.KitchenWorker, settings, Cancel);
