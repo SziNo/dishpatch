@@ -1,3 +1,4 @@
+using Dishpatch.Api.Live;
 using Dishpatch.Api.Payments;
 using Dishpatch.Api.Restaurants;
 using Dishpatch.Data;
@@ -14,7 +15,8 @@ namespace Dishpatch.Api.Orders;
 /// provider thinks, so a slow provider cannot use up the pool.
 /// </summary>
 internal sealed class Checkout(
-    DishpatchDbContext database, CartStore carts, PaymentClient payments, CityClock clock, TimeProvider time, ILoggerFactory loggers, BoardWatch board)
+    DishpatchDbContext database, CartStore carts, PaymentClient payments, CityClock clock, TimeProvider time, ILoggerFactory loggers, BoardWatch board,
+    LiveUpdates live)
 {
     private readonly ILogger _logger = loggers.CreateLogger("Dishpatch.Orders");
 
@@ -149,5 +151,6 @@ internal sealed class Checkout(
         await database.SaveChangesAsync();
         await transaction.CommitAsync();
         OrderMetrics.Reached(_logger, order.Id, status);
+        await live.Changed(order, status, now);
     }
 }

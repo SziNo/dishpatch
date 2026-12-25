@@ -1,3 +1,4 @@
+using Dishpatch.Api.Live;
 using Dishpatch.Data;
 using Dishpatch.Data.Model;
 using Dishpatch.Messaging;
@@ -39,6 +40,12 @@ internal sealed class AbandonedOrders(IServiceScopeFactory scopes, TimeProvider 
         await database.SaveChangesAsync(CancellationToken.None);
         await transaction.CommitAsync(CancellationToken.None);
         orders.ForEach(order => OrderMetrics.Reached(_logger, order.Id, order.Status));
+        var live = scope.ServiceProvider.GetRequiredService<LiveUpdates>();
+        foreach (var order in orders)
+        {
+            await live.Changed(order, order.Status, now);
+        }
+
         return orders.Count == 100;
     }
 }

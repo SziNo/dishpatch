@@ -481,3 +481,53 @@ The restaurant comes from the user's own row, and the order is searched within i
 exist.
 
 </details>
+
+## A6: live tracking
+
+1. Pod 1 stores a change; the customer's browser is connected to pod 2. How does the browser hear of it?
+
+<details>
+<summary>Answer</summary>
+
+Pod 1 publishes it on Valkey's channel for that customer. Pod 2 listens there, because one of its connections is in that group.
+
+</details>
+
+2. Why does the message hold only an id and a status?
+
+<details>
+<summary>Answer</summary>
+
+The browser reads the order over REST, with its usual checks. A message that is lost or comes twice then does no harm.
+
+</details>
+
+3. Valkey is down for five minutes. What do customers notice?
+
+<details>
+<summary>Answer</summary>
+
+Orders go on. The tracking page gets no live updates and falls back to asking the REST API.
+
+**The trap:** "orders stop". Valkey is only a cache and a messenger here; nothing is stored in it.
+
+</details>
+
+4. Why are long polling and server-sent events switched off?
+
+<details>
+<summary>Answer</summary>
+
+They need every request of a client on the same pod. Behind a gateway without sticky sessions they would fail now and then, which is
+harder to find than a clear "no".
+
+</details>
+
+5. Why must access logs not store the query of `/api/hubs/live`?
+
+<details>
+<summary>Answer</summary>
+
+It holds the access token. Whoever reads the log could use it until it expires.
+
+</details>

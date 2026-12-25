@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Dishpatch.Api.Live;
 using Dishpatch.Data;
 using Dishpatch.Data.Model;
 using Dishpatch.Messaging;
@@ -12,7 +13,7 @@ namespace Dishpatch.Api.Orders;
 /// twice: a step that is there already changes nothing, and a step that comes late joins the
 /// timeline but does not take the order back.
 /// </summary>
-internal sealed class StatusMessages(DishpatchDbContext database, TimeProvider time, ILoggerFactory loggers) : IMessageHandler
+internal sealed class StatusMessages(DishpatchDbContext database, LiveUpdates live, TimeProvider time, ILoggerFactory loggers) : IMessageHandler
 {
     private readonly ILogger _logger = loggers.CreateLogger("Dishpatch.Orders");
 
@@ -37,6 +38,8 @@ internal sealed class StatusMessages(DishpatchDbContext database, TimeProvider t
             ?? throw new InvalidOperationException("There is no such order");
         if (order.Events.Exists(step => step.Status == change.Status))
         {
+            // Perhaps the pod that stored it died before it told the browsers.
+            await live.Changed(order, change.Status, change.OccurredAt);
             return;
         }
 
@@ -68,5 +71,7 @@ internal sealed class StatusMessages(DishpatchDbContext database, TimeProvider t
         {
             OrderMetrics.Took(change.Status, change.OccurredAt - paid.OccurredAt);
         }
+
+        await live.Changed(order, change.Status, change.OccurredAt);
     }
 }
