@@ -13,6 +13,29 @@ public sealed class SettingsReader(IConfiguration configuration)
 {
     private readonly List<string> _problems = [];
 
+    public string Required(string name)
+    {
+        var text = Text(name);
+        if (text is null)
+        {
+            _problems.Add($"{name} is not set");
+        }
+
+        return text ?? "";
+    }
+
+    /// <summary>A file that must exist when it is named.</summary>
+    public string? OptionalFile(string name)
+    {
+        var path = Text(name);
+        if (path is not null && !File.Exists(path))
+        {
+            _problems.Add($"{name} names a file that does not exist or cannot be read");
+        }
+
+        return path;
+    }
+
     public int WholeNumber(string name, int fallback, int min, int max)
     {
         var text = Text(name);

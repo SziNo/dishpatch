@@ -40,6 +40,8 @@ public static class DishpatchDefaults
             .AddJsonLines(serviceName)
             .SetMinimumLevel(settings.LogLevel)
             .AddFilter("Microsoft.AspNetCore", frameworkLevel)
+            .AddFilter("Microsoft.EntityFrameworkCore", frameworkLevel)
+            .AddFilter("Npgsql", frameworkLevel)
             .AddFilter("System.Net.Http", frameworkLevel);
 
         builder.WebHost.ConfigureKestrel(kestrel =>

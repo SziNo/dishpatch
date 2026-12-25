@@ -30,6 +30,9 @@ internal static class TelemetryExtensions
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation()
                 .AddMeter("System.Runtime")
+                // The connection pool and the commands. A string, not the Npgsql.OpenTelemetry package,
+                // which holds nothing else, so a service without a database needs no driver.
+                .AddMeter("Npgsql")
                 // Every meter of our own: "Dishpatch.Orders" and the like.
                 .AddMeter("Dishpatch.*")
                 .AddPrometheusExporter());
@@ -41,6 +44,7 @@ internal static class TelemetryExtensions
 
         telemetry.WithTracing(tracing => tracing
             .AddSource("Dishpatch.*")
+            .AddSource("Npgsql")
             .AddAspNetCoreInstrumentation(options =>
             {
                 options.Filter = context => !ManagementPort.IsManagement(context, settings);
