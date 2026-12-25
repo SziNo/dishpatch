@@ -20,8 +20,8 @@ Work in progress, built phase by phase. Each phase is one or two pull requests.
 | A4a   | restaurants, menus with the cache, the admin API                              | done        |
 | A4b   | cart, checkout, `payment-provider`, the resilient payment call                | done        |
 | A5a   | the outbox and its relay, the queues, `kitchen-worker`                        | done        |
-| A5b   | `dispatch-worker`, the order board API, one order as one trace                | in review   |
-| A6    | live tracking with SignalR and the Valkey backplane                           | not started |
+| A5b   | `dispatch-worker`, the order board API, one order as one trace                | done        |
+| A6    | live tracking with SignalR and the Valkey backplane                           | in review   |
 | A7    | frontend: sign-in, restaurants, menu, cart, checkout, the OpenAPI drift check | not started |
 | A8    | frontend: live tracking, the order board, the admin area                      | not started |
 | A9    | fault injection, the load generator, the first incident scenarios             | not started |

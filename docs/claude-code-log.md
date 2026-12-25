@@ -94,3 +94,10 @@ wrong.
 - **Went wrong in CI:** a test gave a worker 10 seconds, and CI was slower. The same failure came up locally with 14 copies of the
   test on two cores: no message was lost, only the time was short. The test now has room, and still catches the mistake.
 - **Corrected by itself:** the capture's test could not fail at first, because the quick retries hid the failure.
+
+## A6: live tracking
+
+- **Done alone:** the whole phase.
+- **A small difference from the brief:** the fallback without WebSockets is the REST API, not another SignalR transport.
+- **Went wrong, and found by a test:** SignalR's automatic reconnect gives up when the server cannot set a connection up.
+- **Not tested here:** WebSockets through the real CloudFront and gateway. It is on the list for the platform.

@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Containers;
 using Microsoft.AspNetCore.Http;
 
 namespace Dishpatch.Flow.Tests;
@@ -12,6 +14,11 @@ public sealed class FlowTests(DemoDatabase demo) : IAsyncLifetime
     private const string TraceId = "0af7651916cd43dd8448eb211c80319c";
 
     private readonly TestQueues _queues = new();
+    private readonly IContainer _valkey = new ContainerBuilder(Repository.Image("valkey"))
+        .WithPortBinding(6379, assignRandomHostPort: true)
+        .WithWaitStrategy(Wait.ForUnixContainer().UntilMessageIsLogged("Ready to accept connections"))
+        .Build();
+
     private readonly List<IAsyncDisposable> _running = [];
     private TestIssuer _issuer = null!;
     private FakePayments _payments = null!;
@@ -21,7 +28,7 @@ public sealed class FlowTests(DemoDatabase demo) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        await _queues.InitializeAsync();
+        await Task.WhenAll(_queues.InitializeAsync().AsTask(), _valkey.StartAsync(Cancel));
         _issuer = await TestIssuer.Start(Cancel);
         _payments = await FakePayments.Start(Cancel);
         _api = await Api();
@@ -37,6 +44,7 @@ public sealed class FlowTests(DemoDatabase demo) : IAsyncLifetime
         await _payments.DisposeAsync();
         await _issuer.DisposeAsync();
         await _queues.DisposeAsync();
+        await _valkey.DisposeAsync();
     }
 
     [Fact]
@@ -44,9 +52,16 @@ public sealed class FlowTests(DemoDatabase demo) : IAsyncLifetime
     {
         var (kitchen, dispatch) = (await Kitchen(), await Dispatch());
         _payments.SettlementStatus = call => call <= 3 ? Results.StatusCode(500) : Results.Ok();
-        var (customer, order) = await Order();
+        var customer = _issuer.Token(Guid.NewGuid().ToString());
+        await using var live = new LiveClient(_api.Http.BaseAddress!.ToString(), () => customer);
+        await live.Start();
+        var (_, order) = await Order(customer: customer);
 
         await Reaches(customer, order, "Delivered");
+        await Eventually.True(() => live.Changes.Count >= 7);
+        Assert.Equal(
+            ["Accepted", "Delivered", "OnTheWay", "Paid", "PickedUp", "Preparing", "Ready"],
+            live.Changes.Select(change => change.GetProperty("status").GetString()).Distinct().Order(StringComparer.Ordinal));
 
         Assert.Equal(
             ["Placed", "Paid", "Accepted", "Preparing", "Ready", "PickedUp", "OnTheWay", "Delivered"], await Timeline(customer, order));
@@ -186,9 +201,9 @@ public sealed class FlowTests(DemoDatabase demo) : IAsyncLifetime
         Assert.Equal("Placed", (await Get(customer, $"/api/orders/{young}")).GetProperty("status").GetString());
     }
 
-    private async Task<(string Customer, Guid Order)> Order(Guid? where = null)
+    private async Task<(string Customer, Guid Order)> Order(Guid? where = null, string? customer = null)
     {
-        var customer = _issuer.Token(Guid.NewGuid().ToString());
+        customer ??= _issuer.Token(Guid.NewGuid().ToString());
         var restaurant = where ?? (await Get(null, "/api/restaurants")).EnumerateArray().First(r => r.GetProperty("open").GetBoolean()).GetProperty("id").GetGuid();
         var dish = (await Get(null, $"/api/restaurants/{restaurant}/menu")).GetProperty("categories")[0].GetProperty("dishes")[0].GetProperty("id").GetGuid();
         var cart = await Send(customer, HttpMethod.Put, $"/api/cart/items/{dish}", new { quantity = 1 });
@@ -226,6 +241,7 @@ public sealed class FlowTests(DemoDatabase demo) : IAsyncLifetime
     {
         var settings = TestIssuer.Settings(_issuer.Url, demo.Database.Settings("DISHPATCH_DB_PASSWORD", "dishpatch_api"));
         settings["DISHPATCH_PAYMENT_URL"] = _payments.Url;
+        settings["DISHPATCH_CACHE_PORT"] = $"{_valkey.GetMappedPublicPort(6379)}";
         return Start(Repository.Api, settings, "kitchen", "dispatch", "status");
     }
 

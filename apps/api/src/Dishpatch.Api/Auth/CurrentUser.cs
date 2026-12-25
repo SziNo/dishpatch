@@ -17,14 +17,17 @@ internal sealed class CurrentUser(IHttpContextAccessor accessor, DishpatchDbCont
     public IReadOnlyList<string> RoleNames =>
         [Roles.Customer, .. new[] { Roles.Staff, Roles.Admin }.Where(Principal.IsInRole)];
 
-    public async Task<User> Get(CancellationToken cancel)
+    public Task<User> Get(CancellationToken cancel) => Get(Principal, cancel);
+
+    /// <summary>For the live connection, which is not a request.</summary>
+    public async Task<User> Get(ClaimsPrincipal principal, CancellationToken cancel)
     {
         if (_user is not null)
         {
             return _user;
         }
 
-        var subject = Principal.FindFirstValue("sub") ?? throw new InvalidOperationException("The token has no sub");
+        var subject = principal.FindFirstValue("sub") ?? throw new InvalidOperationException("The token has no sub");
         _user = await Find(subject, cancel);
         if (_user is null)
         {
@@ -32,7 +35,7 @@ internal sealed class CurrentUser(IHttpContextAccessor accessor, DishpatchDbCont
             await database.Database.ExecuteSqlAsync(
                 $"""
                 INSERT INTO dishpatch.users (id, subject, display_name, created_at)
-                VALUES ({Guid.CreateVersion7()}, {subject}, {DisplayName()}, {time.GetUtcNow()})
+                VALUES ({Guid.CreateVersion7()}, {subject}, {DisplayName(principal)}, {time.GetUtcNow()})
                 ON CONFLICT (subject) DO NOTHING
                 """,
                 cancel);
@@ -46,9 +49,9 @@ internal sealed class CurrentUser(IHttpContextAccessor accessor, DishpatchDbCont
         database.Users.AsNoTracking().SingleOrDefaultAsync(user => user.Subject == subject, cancel);
 
     /// <summary>Not every provider puts a name into the access token (Cognito does not).</summary>
-    private string DisplayName()
+    private static string DisplayName(ClaimsPrincipal principal)
     {
-        var name = Principal.FindFirstValue("name")?.Trim();
+        var name = principal.FindFirstValue("name")?.Trim();
         return string.IsNullOrEmpty(name) ? "Customer" : name[..Math.Min(name.Length, 100)];
     }
 }

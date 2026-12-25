@@ -3,6 +3,7 @@ using Dishpatch.Api.Auth;
 using Dishpatch.Api.Caching;
 using Dishpatch.Api.Commands;
 using Dishpatch.Api.Endpoints;
+using Dishpatch.Api.Live;
 using Dishpatch.Api.Orders;
 using Dishpatch.Api.Payments;
 using Dishpatch.Api.Restaurants;
@@ -46,6 +47,7 @@ try
     builder.Services.AddSingleton<Valkey>();
     builder.Services.AddHostedService(services => services.GetRequiredService<Valkey>());
     builder.Services.AddSingleton<MenuCache>();
+    builder.Services.AddLive(cache);
     builder.Services.AddPayments(payment);
     builder.Services.AddScoped<CartStore>();
     builder.Services.AddScoped<Checkout>();
@@ -79,6 +81,7 @@ try
     admin.MapAdminUsers();
     admin.MapAdminMenus();
     admin.MapAdminOverview();
+    app.MapLive();
 
     await app.RunAsync();
     return 0;

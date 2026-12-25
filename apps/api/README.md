@@ -92,6 +92,27 @@ provider says yes, with waits from 5 seconds to 5 minutes.
 
 An order that stays `placed` for five minutes, because its pod died during the payment, ends as `payment_failed`.
 
+## The live connection
+
+`/api/hubs/live` is a SignalR hub for everyone who is signed in. A client calls nothing on it; it only hears:
+
+| Message                          | Meaning                                                                                    |
+| -------------------------------- | ------------------------------------------------------------------------------------------ |
+| `Ready`                          | from now on every change is told; the client reads its orders now                          |
+| `OrderChanged {orderId, status}` | an order of the customer, or of the staff's restaurant, changed; the client reads it again |
+
+What a client must do:
+
+- **WebSockets only**, with `skipNegotiation`. The other transports need every request on the same pod. Without WebSockets, ask the
+  REST API every few seconds.
+- **The token** goes into the query (`accessTokenFactory` does it): a browser cannot send a header here. No other endpoint reads
+  it there. The connection ends when the token does, and the client comes back with a new one.
+- **Start again after `onclose`.** SignalR's automatic reconnect gives up when the server could not set a connection up, for
+  example while Valkey is away.
+
+The changes go from pod to pod through Valkey, on a connection of its own. Without Valkey there are no live updates; the orders
+go on.
+
 ## Metrics of its own
 
 | Metric                                               | Labels                                                                                              | Meaning                                                               |
@@ -102,6 +123,9 @@ An order that stays `placed` for five minutes, because its pod died during the p
 | `dishpatch_payment_duration_seconds` (histogram)     | `result`: `approved`, `declined`, `insufficient_funds`, `timeout`, `unavailable`                    | one payment as the customer waits for it                              |
 | `dishpatch_payment_settlements_total`                | `action`: `capture`, `refund`; `result`: `ok`, `error`                                              | reserved money taken or given back; an `error` is tried again         |
 | `dishpatch_payment_circuit`                          |                                                                                                     | this pod's circuit breaker: 0 closed, 1 half open, 2 open             |
+| `dishpatch_live_updates_total`                       | `result`: `ok`, `error`                                                                             | order changes given to the backplane                                  |
+| `dishpatch_live_delay_seconds` (histogram)           |                                                                                                     | from an order's change to the moment the browsers are told            |
+| `signalr_server_active_connections`                  |                                                                                                     | live connections of this pod (from ASP.NET Core)                      |
 | `dishpatch_cache_operations_total`                   | `operation`, `result`                                                                               | see the menu cache                                                    |
 
 ## Sign-in settings

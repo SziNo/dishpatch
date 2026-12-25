@@ -1,3 +1,4 @@
+using Dishpatch.Api.Live;
 using Dishpatch.Shared.Http;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -36,11 +37,25 @@ internal static class AuthExtensions
                 NameClaimType = JwtRegisteredClaimNames.Sub,
                 RoleClaimType = settings.GroupsClaim,
             };
-            options.Events = new JwtBearerEvents { OnAuthenticationFailed = Failed };
+            options.Events = new JwtBearerEvents { OnAuthenticationFailed = Failed, OnMessageReceived = ReadLiveToken };
         });
         services.AddAuthorizationBuilder()
             .AddPolicy(Roles.Staff, policy => policy.RequireRole(Roles.Staff))
             .AddPolicy(Roles.Admin, policy => policy.RequireRole(Roles.Admin));
+    }
+
+    /// <summary>
+    /// A browser cannot send a header with a WebSocket, so SignalR puts the token into the URL. Only
+    /// the live connection may do that: a URL is written into many logs.
+    /// </summary>
+    private static Task ReadLiveToken(MessageReceivedContext context)
+    {
+        if (context.HttpContext.Request.Path == LiveExtensions.Path)
+        {
+            context.Token = context.Request.Query["access_token"];
+        }
+
+        return Task.CompletedTask;
     }
 
     private static bool HasAudience(SecurityToken token, AuthSettings settings) =>

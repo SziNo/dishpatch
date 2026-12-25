@@ -3,6 +3,7 @@ using Dishpatch.Shared.Http;
 using Dishpatch.Shared.Management;
 using Dishpatch.Shared.Settings;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.DependencyInjection;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
@@ -47,7 +48,7 @@ internal static class TelemetryExtensions
             .AddSource("Npgsql")
             .AddAspNetCoreInstrumentation(options =>
             {
-                options.Filter = context => !ManagementPort.IsManagement(context, settings);
+                options.Filter = context => !ManagementPort.IsManagement(context, settings) && !IsWebSocket(context);
                 options.EnrichWithHttpResponse = (activity, response) => RemoveClientText(activity, response.HttpContext);
             })
             // Only calls made for something: the workers ask SQS for messages all day long, and each
@@ -57,6 +58,11 @@ internal static class TelemetryExtensions
             // It reads OTEL_EXPORTER_OTLP_ENDPOINT, _PROTOCOL and _HEADERS itself.
             .AddOtlpExporter());
     }
+
+    /// <summary>It lasts for hours, so its span would come hours late and say nothing.</summary>
+    private static bool IsWebSocket(HttpContext context) =>
+        context.Features.Get<IHttpUpgradeFeature>()?.IsUpgradableRequest == true
+        || context.Features.Get<IHttpExtendedConnectFeature>()?.IsExtendedConnect == true;
 
     private static void RemoveClientText(Activity activity, HttpContext context)
     {

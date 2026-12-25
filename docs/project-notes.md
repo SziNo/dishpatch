@@ -689,3 +689,74 @@ From `DispatchMessages.cs`:
 // One assignment at a time. Otherwise ten orders at once would all see the same free courier.
 await database.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtext('dispatch.assign'))", cancel);
 ```
+
+## A6: live tracking
+
+### What was built
+
+- **The hub** `/api/hubs/live`: customers hear about their orders, staff about their restaurant's.
+- **The backplane** over Valkey: the pod that stores a change is rarely the pod that holds the browser's connection.
+- **Metrics**: updates sent, their delay, and ASP.NET Core's own count of connections.
+
+### Decisions
+
+- **The message is a hint, not the data**: the order's id and its status. The browser then reads the order over REST. So a lost, doubled
+  or late message does no harm, and there is one place that decides who may see what.
+- **A client cannot choose what it hears.** The server puts it into its groups, from the token and the user's row. Rejected: "join
+  the group of order X", where every join needs a check that somebody can forget.
+- **WebSockets only.** SignalR's other transports, and its negotiation, need every request of a client on the same pod. The
+  gateway does not promise that. The brief asks for a fallback: it is the REST API, asked every few seconds (A8). Rejected: sticky
+  sessions, one more thing for the platform to get right.
+- **The token is in the URL**, because a browser cannot send a header with a WebSocket. Only this path reads it there. Our own logs
+  and spans never hold a query.
+- **A connection ends with its token.** Otherwise somebody who was removed at the identity provider would still listen for hours.
+- **`Ready` tells the client when to read its orders.** The server joins the groups after the connection has opened. A change between
+  the two would be lost.
+- **A failed update never fails the work.** The order is stored already. A message that comes again tells the browsers again, for
+  the case that the first pod died in between.
+- **The hub is not in the request metrics and has no span.** A connection of an hour would look like the slowest request of all. The
+  request log has a line when it ends: status 101, and there `durationMs` is the life of the connection.
+
+### What went wrong, and what it taught
+
+- **SignalR's automatic reconnect gave up.** A test stopped Valkey just when a client had connected. The server could not join the
+  groups, and closed the connection with "do not come back". The clients must start again themselves; the README says so for the
+  frontend.
+
+### Results
+
+- The tests run two copies of `api` behind a small proxy without sessions. One gets SIGTERM: it ends with 0, its clients come
+  back on the other one, and hear the next change.
+- Valkey hangs during an order, and before a pod starts: the order goes through, and the updates come back.
+- The flow test hears all seven steps of an order live, from `Paid` to `Delivered`.
+- Three mistakes made on purpose are each caught: the token read from the URL everywhere, all transports allowed, a connection that
+  outlives its token.
+
+### For the platform
+
+- CloudFront and the gateway must let WebSockets through on `/api/hubs/*`. The server pings every 15 seconds, so an idle timeout must be
+  longer than that.
+- **Access logs of CloudFront and of the gateway must not store the query of `/api/hubs/live`**: it holds an access token.
+- A rollout makes all clients of a pod reconnect at once. The frontend spreads them over a few seconds (A8).
+
+### One more SLI
+
+| SLI            | Good means                                            |
+| -------------- | ----------------------------------------------------- |
+| live freshness | p95 of `dishpatch_live_delay_seconds` under 2 seconds |
+
+### The code, with its comments
+
+From `LiveExtensions.cs`:
+
+```csharp
+// Else a connection would outlive its token by hours. The client comes back with a new one.
+options.CloseOnAuthenticationExpiration = true;
+```
+
+From `StatusMessages.cs`:
+
+```csharp
+// Perhaps the pod that stored it died before it told the browsers.
+await live.Changed(order, change.Status, change.OccurredAt);
+```
