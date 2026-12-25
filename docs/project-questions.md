@@ -667,3 +667,36 @@ An endpoint that breaks the system is a gift to an attacker. And the investigati
 change", like with a real mistake.
 
 </details>
+
+## A9b: the load generator and the first incidents
+
+1. During `payment.down` the number of failed payment **calls** goes down after a while, although nothing is repaired. Why?
+
+<details>
+<summary>Answer</summary>
+
+The circuit breaker is open: there are no calls, so there are no failed calls.
+
+**The trap:** an alert on "failed calls per second" goes quiet in the middle of the incident. Watch the checkout's result and the
+circuit's state as well.
+
+</details>
+
+2. Why do the visitors come at a fixed rate, and not as a fixed number of users?
+
+<details>
+<summary>Answer</summary>
+
+A fixed number of users waits for the slow site, so the load goes down just when the site is in trouble. Real visitors keep coming.
+
+</details>
+
+3. Ten more virtual users for the customers would give more orders. Why does the load generator not do that?
+
+<details>
+<summary>Answer</summary>
+
+There are five demo customers, and each has one cart. Two users with the same customer would change each other's cart, and the
+checkout would answer with a conflict: an error of the test, not of the system.
+
+</details>

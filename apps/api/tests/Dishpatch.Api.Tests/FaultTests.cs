@@ -35,10 +35,10 @@ public sealed class FaultTests(ApiFixture fixture, DemoDatabase demo) : OrderTes
         Assert.InRange(await Seconds(api, "/api/version"), 2.9, 20);
         Assert.InRange(await Cpu() - used, 1, 20); // less than 3: a busy machine shares its processors
 
-        // Each waiting request keeps a thread, so 60 of them need 60. Requests that only wait would share a few.
-        await _faults.Switch(api, "threadpool.starvation", """, "delayMs": 1000""");
-        Assert.All(await Task.WhenAll(Enumerable.Range(0, 60).Select(_ => Seconds(api, "/api/version"))), took => Assert.InRange(took, 0.95, 30));
-        Assert.InRange(await api.Metric("dotnet_thread_pool_thread_count"), 40, 200);
+        // Each request keeps a thread. Measured with 2, 4 and 16 processors: 43 to 64 threads, and 7 to 15 if they only waited.
+        await _faults.Switch(api, "threadpool.starvation", """, "delayMs": 3000""");
+        Assert.All(await Task.WhenAll(Enumerable.Range(0, 60).Select(_ => Seconds(api, "/api/version"))), took => Assert.InRange(took, 2.9, 60));
+        Assert.InRange(await api.Metric("dotnet_thread_pool_thread_count"), 25, 200);
 
         await _faults.Off(api, "threadpool.starvation");
         Assert.InRange(await Seconds(api, "/api/version"), 0, 0.8);

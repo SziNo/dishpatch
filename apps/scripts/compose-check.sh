@@ -50,6 +50,7 @@ for round in first second; do
   token=$("$(dirname "$0")/sign-in.sh" customer-1)
   restaurant=$(curl -fsS --max-time 5 http://127.0.0.1:8080/api/restaurants | jq -r '[.[] | select(.open)][0].id')
   dish=$(curl -fsS --max-time 5 "http://127.0.0.1:8080/api/restaurants/$restaurant/menu" | jq -r '.categories[0].dishes[0].id')
+  api -X DELETE http://127.0.0.1:8080/api/cart >/dev/null # the load may have ended in the middle of an order
   total=$(api -X PUT "http://127.0.0.1:8080/api/cart/items/$dish" -d '{"quantity":2}' | jq .totalCents)
   order=$(api http://127.0.0.1:8080/api/orders -d "{\"checkoutId\":\"$(cat /proc/sys/kernel/random/uuid)\",
     \"expectedTotalCents\":$total,\"deliveryAddress\":\"Example Street 1\",\"note\":\"\",\"card\":\"Valid\"}")
@@ -74,5 +75,12 @@ for round in first second; do
     exit 1
   fi
   echo "PASS  the order went through the kitchen to the door: $steps"
+
+  # The simulated customers: this profile ends with an error if anything goes wrong, or if nobody hears a live message.
+  if [[ "$round" == first ]]; then
+    load=$(DISHPATCH_LOAD_PROFILE=smoke DISHPATCH_LOAD_MINUTES=0.4 "${compose[@]}" run --rm loadgen 2>&1) ||
+      { "${compose[@]}" logs --no-color --tail 50; echo "$load"; echo "FAIL  the load generator"; exit 1; }
+    echo "PASS  the load generator: $(grep -E 'orders_placed\.' <<<"$load" | tr -s ' .')"
+  fi
   "${compose[@]}" down --timeout 10 >/dev/null 2>&1 # the volume stays
 done
