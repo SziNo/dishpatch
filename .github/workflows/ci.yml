@@ -1,0 +1,121 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# No rights by default; each job asks only for what it needs.
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# The names of the jobs are the required checks of the ruleset "protect-main": renaming one here
+# without the ruleset blocks every merge.
+jobs:
+  backend:
+    name: backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: apps
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The SDK version comes from global.json: the same file as on the developer's machine.
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: apps/global.json
+      # Saved by this job only; the image job restores it for its build.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ hashFiles('apps/global.json', 'apps/**/packages.lock.json') }}
+          restore-keys: nuget-
+      # GitHub sets CI=true, so the restore is in locked mode (Directory.Build.props).
+      - name: Restore
+        run: dotnet restore Dishpatch.slnx
+      - name: Build (warnings are errors, with the analyzers)
+        run: dotnet build Dishpatch.slnx --no-restore --configuration Release
+      - name: Format
+        run: dotnet format Dishpatch.slnx --no-restore --verify-no-changes
+      - name: Tests
+        run: dotnet test --solution Dishpatch.slnx --no-build --configuration Release
+
+  image:
+    name: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ hashFiles('apps/global.json', 'apps/**/packages.lock.json') }}
+          restore-keys: nuget-
+      # An empty folder on a cache miss: the build then downloads what it needs.
+      - name: The NuGet folder exists
+        run: mkdir -p ~/.nuget/packages
+      # Built from a copy of apps/ alone, the way the platform repository takes it over: a file
+      # that needs something outside apps/ fails here.
+      - name: Copy apps/ out of the repository
+        run: git archive HEAD apps | tar -x -C "$RUNNER_TEMP"
+      # The image is only built and tested here; pushing it is the platform repository's job.
+      - name: Build the image
+        env:
+          GIT_COMMIT: ${{ github.sha }}
+        run: >-
+          docker buildx build --platform linux/amd64 --load
+          --build-context "nuget-cache=$HOME/.nuget/packages"
+          --build-arg "GIT_COMMIT=${GIT_COMMIT::7}"
+          --file "$RUNNER_TEMP/apps/api/Dockerfile"
+          --tag dishpatch-api:ci "$RUNNER_TEMP/apps"
+      - name: Smoke test
+        env:
+          GIT_COMMIT: ${{ github.sha }}
+        run: apps/scripts/smoke-test.sh dishpatch-api:ci dishpatch-api "${GIT_COMMIT::7}"
+
+  lint:
+    name: lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The whole history, for gitleaks.
+          fetch-depth: 0
+      # Secrets in any commit, not only the last one (the repository is public). v8.30.1.
+      - name: gitleaks
+        run: >-
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo:ro"
+          ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --redact --no-banner
+      - name: apps/ is self-contained
+        run: python3 -I .github/scripts/check-apps-self-contained.py
+      - name: actionlint
+        run: >-
+          docker run --rm -v "$PWD:/repo:ro" -w /repo
+          rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+          -color
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: zizmor
+        run: uvx zizmor@1.33.1 --offline .
+      - name: shellcheck
+        run: shellcheck apps/scripts/*.sh
+      - name: Prettier (Markdown, YAML, JSON)
+        run: npx --yes prettier@3.10.3 --check .
