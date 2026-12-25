@@ -622,3 +622,70 @@ From `QueueWatcher.cs`:
 // what still waits was sent after the last message we got.
 var last = Interlocked.Read(ref _lastSentMs);
 ```
+
+## A5b: the couriers, the order board, the end of the payment
+
+### What was built
+
+- **`dispatch-worker`**: a ready order gets a courier, and goes through `picked_up`, `on_the_way` and `delivered`.
+- **The order board's API**: the restaurant's open orders, and the buttons accept, reject and ready.
+- **The end of the payment**: a capture when the restaurant takes the order, a refund when it does not.
+- **The admin's overview**: the orders of a day by status, and the depth of the queues.
+- An order is now **one trace** from the click to the door, through four services and three queues.
+
+### Decisions
+
+- **A button sends a message to the kitchen; it does not change the order.** The kitchen owns the ticket, and there the staff and
+  the simulation can meet at the same moment. One row lock there decides. So the answer is 202, and the board changes a moment
+  later. Rejected: `api` writes the order directly; then two owners could disagree.
+- **"Nobody is signed in" is measured, not guessed.** Reading the board writes a time into the restaurant's row, every 30 seconds at
+  most. With a look in the last two minutes the simulation gives people 120 seconds more. If they forget an order, it still goes
+  on. The time is in the database, because staff and customers can be on different pods.
+- **The board shows no customer data**: dishes, the note, the status. The kitchen needs no name and no address.
+- **Capture at "accepted", not at the checkout.** Until then the money is only reserved, so a rejected order costs the customer
+  nothing.
+- **The capture is a row with a next try, not a part of the message's handling.** A provider that is away for an hour would send
+  status messages to the dead-letter queue. A try claims its row for a minute, and holds no lock and no connection during the call.
+- **The courier with the fewest open deliveries.** Assignments go one at a time, behind an advisory lock: ten orders at once would all
+  see the same free courier. The lock is held for one insert. There is no limit per courier, so couriers are never the bottleneck.
+- **`api` measures the workers' queues too.** A worker that is down reports nothing, and that is when its queue matters.
+- **The two workers share one loop** (`SimulationLoop`) for "take the rows whose time has come, move each a step".
+
+### Results
+
+- The flow test follows one trace id through the logs of `api` and both workers, and into the capture's call, which fails three
+  times first.
+- The staff's commands are tested before their order, twice, and too late.
+- Three mistakes made on purpose are each caught: no lock at the assignment, a button for another restaurant's order, a capture that
+  gives up after its first try.
+- The compose check follows a real order to `Delivered`.
+
+### For the platform
+
+- `api` also needs `sqs:GetQueueAttributes` on all three queues and their dead-letter queues.
+- `seed-demo` must run where the couriers are needed: without couriers no order can be delivered.
+
+### More SLIs
+
+| SLI           | Good means                                                                                           |
+| ------------- | ---------------------------------------------------------------------------------------------------- |
+| delivery time | p90 of `dishpatch_order_time_to_status_seconds` with `status="delivered"` under 3 minutes at speed 1 |
+| settlements   | no `dishpatch_payment_settlements_total` with `result="error"` for longer than 10 minutes            |
+
+### The code, with its comments
+
+From `KitchenMessages.cs`:
+
+```csharp
+// Locked, so that the simulation does not move it at the same moment. The command can be
+// here before its order: then it fails, and comes back in a few seconds.
+var ticket = await database.KitchenTickets
+    .FromSql($"SELECT * FROM kitchen.tickets WHERE order_id = {command.OrderId} FOR UPDATE")
+```
+
+From `DispatchMessages.cs`:
+
+```csharp
+// One assignment at a time. Otherwise ten orders at once would all see the same free courier.
+await database.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtext('dispatch.assign'))", cancel);
+```

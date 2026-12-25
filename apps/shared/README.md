@@ -101,7 +101,8 @@ A queue needs a visibility timeout of 30 seconds and a redrive policy with `maxR
 
 The credentials come from the AWS SDK's default chain. A service needs `sqs:SendMessage` on the queues it writes to;
 `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:ChangeMessageVisibility` and `sqs:GetQueueAttributes` on the one it reads; and
-`sqs:GetQueueAttributes` on that one's dead-letter queue.
+`sqs:GetQueueAttributes` on that one's dead-letter queue. `api` also needs `sqs:GetQueueAttributes` on all three queues and their
+dead-letter queues.
 
 | Metric                                           | Labels                                   | Meaning                                                                          |
 | ------------------------------------------------ | ---------------------------------------- | -------------------------------------------------------------------------------- |

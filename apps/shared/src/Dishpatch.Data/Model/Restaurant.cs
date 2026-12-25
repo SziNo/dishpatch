@@ -19,6 +19,9 @@ public sealed class Restaurant
     /// <summary>How long the simulated kitchen takes for one order.</summary>
     public int PreparationSeconds { get; set; }
 
+    /// <summary>When a member of staff last looked at the order board.</summary>
+    public DateTimeOffset? BoardSeenAt { get; set; }
+
     public List<OpeningHours> OpeningHours { get; } = [];
 
     public List<MenuCategory> Categories { get; } = [];

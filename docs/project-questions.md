@@ -429,3 +429,55 @@ second worker as well, and a good message could reach the dead-letter queue.
 **The trap:** `sum`, which is right for counters like `dishpatch_messages_processed_total`.
 
 </details>
+
+## A5b: the couriers, the order board, the end of the payment
+
+1. A member of staff presses "accept" and gets a 202. Is the order accepted?
+
+<details>
+<summary>Answer</summary>
+
+Not yet. The kitchen gets a message, and the order changes when its answer comes back. If the simulation was quicker, the button
+changes nothing.
+
+</details>
+
+2. The payment provider is away for an hour. What happens to orders that were paid before, and to their money?
+
+<details>
+<summary>Answer</summary>
+
+They are cooked and delivered. The captures wait in `payment_settlements` and are tried again. New checkouts fail with 503 or 504.
+
+**The trap:** "the status messages go to the dead-letter queue". They would, if the capture were a part of their handling.
+
+</details>
+
+3. `kitchen-worker` is down. It reports no metrics. How can an alert see that the kitchen queue grows?
+
+<details>
+<summary>Answer</summary>
+
+`api` measures all three queues, not only its own.
+
+</details>
+
+4. How does the simulation know that nobody is at the order board, with several pods of `api`?
+
+<details>
+<summary>Answer</summary>
+
+Reading the board writes a time into the restaurant's row. The pod that takes the payment reads it there. A variable in memory
+would be known to one pod only.
+
+</details>
+
+5. Why can a member of staff not press a button for another restaurant's order, even with the right order id?
+
+<details>
+<summary>Answer</summary>
+
+The restaurant comes from the user's own row, and the order is searched within it. The answer is 404, as for an order that does not
+exist.
+
+</details>

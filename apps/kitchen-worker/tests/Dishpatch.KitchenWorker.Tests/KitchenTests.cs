@@ -50,6 +50,46 @@ public sealed class KitchenTests(DemoDatabase demo) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Staff_decide_about_an_order_and_a_late_decision_changes_nothing()
+    {
+        await Serve(speed: 4); // the simulation would wait 30 seconds for the staff
+        var (cooked, refused) = (Guid.NewGuid(), Guid.NewGuid());
+
+        // The commands are there before the orders: they fail first, and come back.
+        await Command(cooked, "accept");
+        await Command(refused, "reject");
+        await _queues.Send("kitchen", "order.paid", Paid(cooked, staffed: true));
+        await _queues.Send("kitchen", "order.paid", Paid(refused, staffed: true));
+
+        await Is(cooked, "preparing");
+        await Is(refused, "rejected");
+        await Command(refused, "accept");
+        await Command(cooked, "reject");
+        await Command(cooked, "ready");
+        await Command(cooked, "ready");
+        await Is(cooked, "ready");
+        await Eventually.True(async () => await _queues.Depth("kitchen") == 0);
+        await Is(refused, "rejected");
+        Assert.Equal(["4", "1"], [
+            .. await Sql($"SELECT count(*) FROM kitchen.outbox_messages WHERE payload->>'orderId' = '{cooked}'"),
+            .. await Sql($"SELECT count(*) FROM kitchen.outbox_messages WHERE payload->>'orderId' = '{refused}'")]);
+
+        Task Command(Guid order, string action) => _queues.Send("kitchen", "kitchen.command", new { orderId = order, action });
+        Task Is(Guid order, string status) => Eventually.True(async () =>
+            (await Sql($"SELECT status FROM kitchen.tickets WHERE order_id = '{order}'")).SequenceEqual([status]));
+    }
+
+    [Fact]
+    public async Task Orders_go_on_when_the_staff_forget_them()
+    {
+        await Serve(speed: 100);
+        var order = Guid.NewGuid();
+        await _queues.Send("kitchen", "order.paid", Paid(order, staffed: true));
+
+        await _queues.Receive("dispatch", Of(order), 1);
+    }
+
+    [Fact]
     public async Task Three_workers_never_do_a_step_twice()
     {
         await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => Serve(speed: 1000)));
@@ -145,11 +185,12 @@ public sealed class KitchenTests(DemoDatabase demo) : IAsyncLifetime
         Assert.True(!worker.Output.Contains("\"level\":\"error\"", StringComparison.Ordinal), worker.Output);
     }
 
-    private static object Paid(Guid order) => new
+    private static object Paid(Guid order, bool staffed = false) => new
     {
         orderId = order,
         restaurantId = Guid.NewGuid(),
         preparationSeconds = 30,
+        staffed,
         lines = new[] { new { dishId = Guid.NewGuid(), quantity = 1 } },
     };
 

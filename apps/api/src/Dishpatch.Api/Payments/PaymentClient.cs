@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Dishpatch.Data;
 using Dishpatch.Data.Model;
 using Microsoft.Extensions.Http.Resilience;
 using Polly;
@@ -43,6 +44,28 @@ internal sealed partial class PaymentClient(HttpClient http, ILogger<PaymentClie
         var result = await Send(orderId, amountCents, card, cancel);
         PaymentMetrics.Finished(result.Failure, Stopwatch.GetElapsedTime(start));
         return result;
+    }
+
+    /// <returns>False when the provider did not say yes; the caller tries again later.</returns>
+    public async Task<bool> Settle(Guid orderId, string paymentId, int amountCents, SettlementAction action, CancellationToken cancel)
+    {
+        var path = $"v1/authorizations/{Uri.EscapeDataString(paymentId)}/{EnumText.Of(action)}";
+        try
+        {
+            using var response = await http.PostAsJsonAsync(path, new { amountCents }, s_json, cancel);
+            if (response.IsSuccessStatusCode)
+            {
+                return true;
+            }
+
+            Unavailable(logger, orderId, $"status {(int)response.StatusCode}");
+        }
+        catch (Exception exception) when (exception is TimeoutRejectedException or HttpRequestException or BrokenCircuitException)
+        {
+            Unavailable(logger, orderId, exception.GetType().Name);
+        }
+
+        return false;
     }
 
     private async Task<PaymentResult> Send(Guid orderId, int amountCents, PaymentCard card, CancellationToken cancel)

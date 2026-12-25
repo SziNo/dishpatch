@@ -31,7 +31,9 @@ try
     var auth = AuthSettings.Read(reader);
     var cache = CacheSettings.Read(reader);
     var payment = PaymentSettings.Read(reader);
-    var queues = QueueSettings.Read(reader, consumes: QueueInfo.Status, QueueInfo.Kitchen);
+    // It also measures the workers' queues: when a worker is down, somebody must still see its queue grow.
+    var queues = QueueSettings.Read(
+        reader, consumes: QueueInfo.Status, sends: [QueueInfo.Kitchen], QueueInfo.Kitchen, QueueInfo.Dispatch);
     var timeZone = reader.TimeZone("DISHPATCH_TIME_ZONE", "Europe/Budapest");
     reader.ThrowIfInvalid();
     builder.Services.AddDishpatchDatabase(database, ServiceName);
@@ -49,6 +51,9 @@ try
     builder.Services.AddScoped<Checkout>();
     builder.Services.AddMessaging<StatusMessages>(queues, DatabaseSchemas.Api, readyNeedsQueue: false);
     builder.Services.AddHostedService<AbandonedOrders>();
+    builder.Services.AddHostedService<Settlements>();
+    builder.Services.AddScoped<BoardWatch>();
+    builder.Services.AddScoped<BoardActions>();
     builder.Services.AddValidation(); // the [Range] and the like on the endpoints' parameters
     builder.Services.ConfigureHttpJsonOptions(json =>
     {
@@ -73,6 +78,7 @@ try
     var admin = api.MapGroup("/admin").RequireAuthorization(Roles.Admin);
     admin.MapAdminUsers();
     admin.MapAdminMenus();
+    admin.MapAdminOverview();
 
     await app.RunAsync();
     return 0;

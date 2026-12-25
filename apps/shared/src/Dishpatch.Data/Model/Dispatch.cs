@@ -10,3 +10,21 @@ public sealed class Courier
     /// <summary>How long the simulated ride to the customer takes.</summary>
     public int DeliverySeconds { get; set; }
 }
+
+public enum DeliveryStatus
+{
+    Assigned,
+    PickedUp,
+    OnTheWay,
+    Delivered,
+}
+
+/// <summary>An order as the courier sees it.</summary>
+public sealed class Delivery : SimulatedWork
+{
+    public Guid CourierId { get; set; }
+
+    public int DeliverySeconds { get; set; }
+
+    public DeliveryStatus Status { get; set; }
+}

@@ -12,6 +12,8 @@ public static class Repository
 
     public static string KitchenWorker { get; } = Program("kitchen-worker", "Dishpatch.KitchenWorker");
 
+    public static string DispatchWorker { get; } = Program("dispatch-worker", "Dishpatch.DispatchWorker");
+
     public static string PaymentProvider { get; } = Program("payment-provider", "Dishpatch.PaymentProvider");
 
     /// <summary>The image of a service in compose.yaml: the one place where it is pinned.</summary>

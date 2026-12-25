@@ -18,6 +18,10 @@
     <Project Path="kitchen-worker/src/Dishpatch.KitchenWorker/Dishpatch.KitchenWorker.csproj" />
     <Project Path="kitchen-worker/tests/Dishpatch.KitchenWorker.Tests/Dishpatch.KitchenWorker.Tests.csproj" />
   </Folder>
+  <Folder Name="/dispatch-worker/">
+    <Project Path="dispatch-worker/src/Dishpatch.DispatchWorker/Dishpatch.DispatchWorker.csproj" />
+    <Project Path="dispatch-worker/tests/Dishpatch.DispatchWorker.Tests/Dishpatch.DispatchWorker.Tests.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Dishpatch.Flow.Tests/Dishpatch.Flow.Tests.csproj" />
   </Folder>

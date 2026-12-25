@@ -16,29 +16,32 @@ command).
 
 ## Endpoints
 
-| Endpoint                                      | Who       | Answer                                                           |
-| --------------------------------------------- | --------- | ---------------------------------------------------------------- |
-| `GET /api/version`                            | everyone  | the version and the commit                                       |
-| `GET /api/config`                             | everyone  | how the frontend signs in: issuer, client id, scope              |
-| `GET /api/restaurants`                        | everyone  | all restaurants, with `open` (takes orders at this moment)       |
-| `GET /api/restaurants/{id}`                   | everyone  | one of them                                                      |
-| `GET /api/restaurants/{id}/menu`              | everyone  | categories and dishes; prices in cents                           |
-| `GET /api/me`                                 | signed in | id, name, roles, and the restaurant of a member of staff         |
-| `GET`, `DELETE /api/cart`                     | signed in | the cart with the total; `DELETE` empties it                     |
-| `PUT /api/cart/items/{dishId}`                | signed in | `{"quantity": 2}`, 1 to 99; answers with the cart                |
-| `DELETE /api/cart/items/{dishId}`             | signed in | answers with the cart                                            |
-| `POST /api/orders`                            | signed in | the checkout, see below                                          |
-| `GET /api/orders?page=&pageSize=`             | signed in | the user's own orders, newest first                              |
-| `GET /api/orders/{id}`                        | signed in | one of them, with its lines and timeline                         |
-| `GET /api/board`                              | staff     | the user's own restaurant; 403 without one                       |
-| `GET /api/admin/users?page=&pageSize=`        | admin     | the people who have signed in                                    |
-| `PUT /api/admin/users/{id}/restaurant`        | admin     | `{"restaurantId": "..."}`, or `null` to take the person off; 204 |
-| `POST /api/admin/restaurants`                 | admin     | 201 with the id                                                  |
-| `GET`, `PUT /api/admin/restaurants/{id}`      | admin     | everything on it, with the opening hours; `PUT` replaces all     |
-| `POST /api/admin/restaurants/{id}/categories` | admin     | 201 with the id                                                  |
-| `PUT`, `DELETE /api/admin/categories/{id}`    | admin     | 204; 409 when a category to delete has dishes                    |
-| `POST /api/admin/categories/{id}/dishes`      | admin     | 201 with the id                                                  |
-| `PUT`, `DELETE /api/admin/dishes/{id}`        | admin     | 204                                                              |
+| Endpoint                                                  | Who       | Answer                                                                                  |
+| --------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------- |
+| `GET /api/version`                                        | everyone  | the version and the commit                                                              |
+| `GET /api/config`                                         | everyone  | how the frontend signs in: issuer, client id, scope                                     |
+| `GET /api/restaurants`                                    | everyone  | all restaurants, with `open` (takes orders at this moment)                              |
+| `GET /api/restaurants/{id}`                               | everyone  | one of them                                                                             |
+| `GET /api/restaurants/{id}/menu`                          | everyone  | categories and dishes; prices in cents                                                  |
+| `GET /api/me`                                             | signed in | id, name, roles, and the restaurant of a member of staff                                |
+| `GET`, `DELETE /api/cart`                                 | signed in | the cart with the total; `DELETE` empties it                                            |
+| `PUT /api/cart/items/{dishId}`                            | signed in | `{"quantity": 2}`, 1 to 99; answers with the cart                                       |
+| `DELETE /api/cart/items/{dishId}`                         | signed in | answers with the cart                                                                   |
+| `POST /api/orders`                                        | signed in | the checkout, see below                                                                 |
+| `GET /api/orders?page=&pageSize=`                         | signed in | the user's own orders, newest first                                                     |
+| `GET /api/orders/{id}`                                    | signed in | one of them, with its lines and timeline                                                |
+| `GET /api/board`                                          | staff     | the user's own restaurant; 403 without one                                              |
+| `GET /api/board/orders`                                   | staff     | the restaurant's open orders, oldest first: dishes and note, nothing about the customer |
+| `POST /api/board/orders/{id}/accept`, `/reject`, `/ready` | staff     | 202: the kitchen gets the message; 409 `wrong_status` when it does not fit              |
+| `GET /api/admin/overview`                                 | admin     | the orders of the last 24 hours by status, and the depth of the queues                  |
+| `GET /api/admin/users?page=&pageSize=`                    | admin     | the people who have signed in                                                           |
+| `PUT /api/admin/users/{id}/restaurant`                    | admin     | `{"restaurantId": "..."}`, or `null` to take the person off; 204                        |
+| `POST /api/admin/restaurants`                             | admin     | 201 with the id                                                                         |
+| `GET`, `PUT /api/admin/restaurants/{id}`                  | admin     | everything on it, with the opening hours; `PUT` replaces all                            |
+| `POST /api/admin/restaurants/{id}/categories`             | admin     | 201 with the id                                                                         |
+| `PUT`, `DELETE /api/admin/categories/{id}`                | admin     | 204; 409 when a category to delete has dishes                                           |
+| `POST /api/admin/categories/{id}/dishes`                  | admin     | 201 with the id                                                                         |
+| `PUT`, `DELETE /api/admin/dishes/{id}`                    | admin     | 204                                                                                     |
 
 Every endpoint is closed unless it says otherwise in the code. 401 means no good token, 403 the wrong role, 503 that the
 identity provider's keys could never be read. Everyone who is signed in is a customer; `staff` and `admin` are groups in the
@@ -82,18 +85,24 @@ The cart answers 409 with `other_restaurant` or `cart_full` (20 different dishes
 A paid order goes to the kitchen through the queue `kitchen`. The workers' steps come back through the queue `status`, and only
 `api` writes them into the order. The two URLs and the metrics are in [`shared/`](../shared/README.md#messages).
 
+The first step decides about the money: `accepted` captures the payment, `rejected` gives it back. The call is tried again until the
+provider says yes, with waits from 5 seconds to 5 minutes.
+
+`api` also measures the depth of the workers' queues, so that they can be seen growing when a worker is down.
+
 An order that stays `placed` for five minutes, because its pod died during the payment, ends as `payment_failed`.
 
 ## Metrics of its own
 
-| Metric                                               | Labels                                                                           | Meaning                                                               |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `dishpatch_order_status_changes_total`               | `status`                                                                         | orders that reached a status: `placed`, `paid`, `payment_failed`, ... |
-| `dishpatch_order_time_to_status_seconds` (histogram) | `status`                                                                         | from `paid` to a later status                                         |
-| `dishpatch_payment_attempts_total`                   | `result`: `approved`, `declined`, `error`, `timeout`                             | every call to the provider, the retries too                           |
-| `dishpatch_payment_duration_seconds` (histogram)     | `result`: `approved`, `declined`, `insufficient_funds`, `timeout`, `unavailable` | one payment as the customer waits for it                              |
-| `dishpatch_payment_circuit`                          |                                                                                  | this pod's circuit breaker: 0 closed, 1 half open, 2 open             |
-| `dishpatch_cache_operations_total`                   | `operation`, `result`                                                            | see the menu cache                                                    |
+| Metric                                               | Labels                                                                                              | Meaning                                                               |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `dishpatch_order_status_changes_total`               | `status`                                                                                            | orders that reached a status: `placed`, `paid`, `payment_failed`, ... |
+| `dishpatch_order_time_to_status_seconds` (histogram) | `status`                                                                                            | from `paid` to a later status                                         |
+| `dishpatch_payment_attempts_total`                   | `operation`: `authorize`, `capture`, `refund`; `result`: `approved`, `declined`, `error`, `timeout` | every call to the provider, the retries too                           |
+| `dishpatch_payment_duration_seconds` (histogram)     | `result`: `approved`, `declined`, `insufficient_funds`, `timeout`, `unavailable`                    | one payment as the customer waits for it                              |
+| `dishpatch_payment_settlements_total`                | `action`: `capture`, `refund`; `result`: `ok`, `error`                                              | reserved money taken or given back; an `error` is tried again         |
+| `dishpatch_payment_circuit`                          |                                                                                                     | this pod's circuit breaker: 0 closed, 1 half open, 2 open             |
+| `dishpatch_cache_operations_total`                   | `operation`, `result`                                                                               | see the menu cache                                                    |
 
 ## Sign-in settings
 
@@ -129,7 +138,8 @@ DISHPATCH_UPDATE_FILES=1 dotnet test --project api/tests/Dishpatch.Api.Tests --f
 Without Valkey the menus come from the database. The metric is `dishpatch_cache_operations_total`, with the labels
 `operation` (`get`, `set`, `remove`) and `result` (`hit`, `miss`, `ok`, `error`).
 
-An admin's change writes a line with the logger `Dishpatch.Audit`: the action, the id of what changed, and the admin's id.
+A change by an admin and a button on the order board write a line with the logger `Dishpatch.Audit`: the action, the id of what
+changed, and the person's id.
 
 ## Readiness
 
@@ -166,6 +176,7 @@ scripts/measure-startup.sh dishpatch-api:local 7 1 --network dishpatch_default \
   -e DISHPATCH_AUTH_AUDIENCE=dishpatch-api -e DISHPATCH_AUTH_CLIENT_ID=dishpatch-web \
   -e DISHPATCH_PAYMENT_URL=http://payment-provider:8080 -e AWS_ACCESS_KEY_ID=x -e AWS_SECRET_ACCESS_KEY=x \
   -e DISHPATCH_QUEUE_KITCHEN_URL=http://elasticmq:9324/000000000000/dishpatch-kitchen \
+  -e DISHPATCH_QUEUE_DISPATCH_URL=http://elasticmq:9324/000000000000/dishpatch-dispatch \
   -e DISHPATCH_QUEUE_STATUS_URL=http://elasticmq:9324/000000000000/dishpatch-status \
   -e DISHPATCH_CACHE_HOST=valkey -e DISHPATCH_CACHE_TLS=Disable -e DISHPATCH_CACHE_PASSWORD=valkey-local-only
 ```

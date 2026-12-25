@@ -14,7 +14,7 @@ namespace Dishpatch.Api.Orders;
 /// provider thinks, so a slow provider cannot use up the pool.
 /// </summary>
 internal sealed class Checkout(
-    DishpatchDbContext database, CartStore carts, PaymentClient payments, CityClock clock, TimeProvider time, ILoggerFactory loggers)
+    DishpatchDbContext database, CartStore carts, PaymentClient payments, CityClock clock, TimeProvider time, ILoggerFactory loggers, BoardWatch board)
 {
     private readonly ILogger _logger = loggers.CreateLogger("Dishpatch.Orders");
 
@@ -132,12 +132,16 @@ internal sealed class Checkout(
         if (status == OrderStatus.Paid)
         {
             var lines = await database.Set<OrderLine>().AsNoTracking().Where(line => line.OrderId == order.Id).ToListAsync();
-            var preparationSeconds = await database.Restaurants
-                .Where(restaurant => restaurant.Id == order.RestaurantId)
-                .Select(restaurant => restaurant.PreparationSeconds)
+            var restaurant = await database.Restaurants
+                .Where(r => r.Id == order.RestaurantId)
+                .Select(r => new { r.PreparationSeconds, r.BoardSeenAt })
                 .SingleAsync();
             var message = new OrderPaid(
-                order.Id, order.RestaurantId, preparationSeconds, lines.ConvertAll(line => new OrderPaid.Line(line.DishId, line.Quantity)));
+                order.Id,
+                order.RestaurantId,
+                restaurant.PreparationSeconds,
+                lines.ConvertAll(line => new OrderPaid.Line(line.DishId, line.Quantity)),
+                board.IsWatched(restaurant.BoardSeenAt));
             database.AddMessage<ApiOutboxMessage>(OrderPaid.Type, message, now);
             await carts.Remove(order.CustomerId, null, CancellationToken.None);
         }

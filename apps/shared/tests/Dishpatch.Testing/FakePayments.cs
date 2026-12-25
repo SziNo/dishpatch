@@ -18,6 +18,12 @@ public sealed class FakePayments : IAsyncDisposable
     /// <summary>Gets the number of the call, from 1, and writes the answer.</summary>
     public Func<int, HttpContext, Task> Behaviour { get; set; } = (_, context) => Approve(context);
 
+    /// <summary>The captures and the refunds.</summary>
+    public ConcurrentQueue<(string Action, string TraceParent)> Settlements { get; } = new();
+
+    /// <summary>Gets the number of the call, from 1.</summary>
+    public Func<int, IResult> SettlementStatus { get; set; } = _ => Results.Ok();
+
     public string Url => _app.Urls.Single();
 
     public static async Task<FakePayments> Start(CancellationToken cancel)
@@ -30,6 +36,11 @@ public sealed class FakePayments : IAsyncDisposable
         {
             payments.Calls.Enqueue((context.Request.Headers["Idempotency-Key"].ToString(), context.Request.Headers.TraceParent.ToString()));
             return payments.Behaviour(payments.Calls.Count, context);
+        });
+        payments._app.MapPost("/v1/authorizations/{id}/{action}", (string id, string action, HttpContext context) =>
+        {
+            payments.Settlements.Enqueue((action, context.Request.Headers.TraceParent.ToString()));
+            return payments.SettlementStatus(payments.Settlements.Count);
         });
         await payments._app.StartAsync(cancel);
         return payments;

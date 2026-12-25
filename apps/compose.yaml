@@ -160,6 +160,20 @@ services:
       DISHPATCH_DB_PASSWORD: kitchen-local-only
       DISHPATCH_SIMULATION_SPEED: ${DISHPATCH_SIMULATION_SPEED:-1}
 
+  dispatch-worker:
+    <<: *hardened
+    image: dishpatch-dispatch-worker:local
+    build:
+      context: .
+      dockerfile: dispatch-worker/Dockerfile
+    depends_on:
+      seed: # the couriers
+        condition: service_completed_successfully
+    environment:
+      <<: [*database, *queues]
+      DISHPATCH_DB_PASSWORD: dispatch-local-only
+      DISHPATCH_SIMULATION_SPEED: ${DISHPATCH_SIMULATION_SPEED:-1}
+
   api:
     <<: *hardened
     image: dishpatch-api:local

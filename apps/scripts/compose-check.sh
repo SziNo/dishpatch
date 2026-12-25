@@ -9,7 +9,7 @@ set -euo pipefail
 compose=(docker compose --project-name dishpatch-check --file "$(dirname "$0")/../compose.yaml")
 trap '"${compose[@]}" down --volumes --timeout 5 >/dev/null 2>&1 || true' EXIT
 
-export DISHPATCH_SIMULATION_SPEED=20 # the kitchen would need a minute
+export DISHPATCH_SIMULATION_SPEED=20 # an order would need two minutes
 
 for round in first second; do
   "${compose[@]}" up --detach --no-build --quiet-pull >/dev/null 2>&1 ||
@@ -60,19 +60,19 @@ for round in first second; do
   fi
   echo "PASS  customer-1 signed in, ordered and paid"
 
-  # The outbox, the queues and the kitchen, each as its own container and database role.
+  # The outbox, the queues and the workers, each as its own container and database role.
   id=$(jq -r .id <<<"$order")
   for _ in $(seq 60); do
     order=$(api "http://127.0.0.1:8080/api/orders/$id")
-    [[ "$(jq -r .status <<<"$order")" == Ready ]] && break
+    [[ "$(jq -r .status <<<"$order")" == Delivered ]] && break
     sleep 0.5
   done
   steps=$(jq -r '[.timeline[].status] | join(" ")' <<<"$order")
-  if [[ "$steps" != "Placed Paid Accepted Preparing Ready" ]]; then
-    "${compose[@]}" logs --no-color api kitchen-worker elasticmq
+  if [[ "$steps" != "Placed Paid Accepted Preparing Ready PickedUp OnTheWay Delivered" ]]; then
+    "${compose[@]}" logs --no-color api kitchen-worker dispatch-worker elasticmq
     echo "FAIL  the order's steps: $steps"
     exit 1
   fi
-  echo "PASS  the order went through the kitchen: $steps"
+  echo "PASS  the order went through the kitchen to the door: $steps"
   "${compose[@]}" down --timeout 10 >/dev/null 2>&1 # the volume stays
 done

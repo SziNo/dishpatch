@@ -26,6 +26,7 @@ public static class MessagingExtensions
         services.AddSingleton<IAmazonSQS>(_ => settings.CreateClient());
         services.AddScoped<IMessageHandler, THandler>();
         services.AddSingleton<QueueWatcher>();
+        services.AddSingleton<IQueueDepths>(provider => provider.GetRequiredService<QueueWatcher>());
         services.AddHostedService(provider => provider.GetRequiredService<QueueWatcher>());
         services.AddHostedService<OutboxRelay>();
         services.AddHostedService<QueueConsumer>();

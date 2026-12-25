@@ -63,6 +63,7 @@ public sealed class TestIssuer : IAsyncDisposable
         ["DISHPATCH_CACHE_TLS"] = "Disable",
         ["DISHPATCH_PAYMENT_URL"] = "http://127.0.0.1:1",
         ["DISHPATCH_QUEUE_KITCHEN_URL"] = "http://127.0.0.1:1/000000000000/dishpatch-kitchen",
+        ["DISHPATCH_QUEUE_DISPATCH_URL"] = "http://127.0.0.1:1/000000000000/dishpatch-dispatch",
         ["DISHPATCH_QUEUE_STATUS_URL"] = "http://127.0.0.1:1/000000000000/dishpatch-status",
     };
 
