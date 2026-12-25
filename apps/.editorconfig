@@ -21,12 +21,16 @@ dotnet_style_require_accessibility_modifiers = always:warning
 dotnet_diagnostic.IDE0005.severity = warning
 # "Shared" is a keyword only in Visual Basic, and every project here is C#.
 dotnet_diagnostic.CA1716.severity = none
+# It takes every property for an expensive argument of a log call.
+dotnet_diagnostic.CA1873.severity = none
 # A log line may have fields that its short message does not repeat (the request log).
 dotnet_diagnostic.SYSLIB1015.severity = none
 
 [**/tests/**.cs]
 # Test names read like sentences, with underscores.
 dotnet_diagnostic.CA1707.severity = none
+# An array in a test runs once and belongs where it is read.
+dotnet_diagnostic.CA1861.severity = none
 
 [**/Migrations/*.cs]
 # Written by "dotnet ef".

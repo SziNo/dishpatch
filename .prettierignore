@@ -2,3 +2,6 @@
 **/packages.lock.json
 **/bin/
 **/obj/
+
+# Made by a test, which also compares it byte for byte.
+apps/keycloak/dishpatch-realm.json

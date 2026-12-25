@@ -49,3 +49,16 @@ wrong.
   - the first try to repair that, a driver setting, changed nothing when measured, and was removed.
 - **Unsure:** whether the administrator on the platform will own the database. If it does not, `setup.sql` needs
   `GRANT CREATE ON DATABASE` first.
+
+## A3: sign-in, roles, staff and their restaurant
+
+- **Done alone:** the whole phase.
+- **Went wrong, and found by a check:**
+  - an unreachable provider gave 401 instead of 503;
+  - the JWT package brought another one with a known vulnerability;
+  - two tests did not notice a mistake made on purpose, and were made stronger;
+  - Prettier reformatted the generated realm file, and the test that compares it failed. Prettier skips the file now.
+- **Unsure:**
+  - "everyone who is signed in is a customer" is Claude Code's reading, not the brief's words: a question for Szino in the
+    pull request;
+  - the Cognito token in the tests is made from its documentation. A real one is a point for the platform.

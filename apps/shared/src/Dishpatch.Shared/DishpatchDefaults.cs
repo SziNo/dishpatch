@@ -74,8 +74,12 @@ public static class DishpatchDefaults
             // The same form as trace_id in the logs, not the whole traceparent.
             context.ProblemDetails.Extensions["traceId"] = Activity.Current?.TraceId.ToHexString();
         });
-        services.Configure<ExceptionHandlerOptions>(options => options.StatusCodeSelector = exception =>
-            exception is BadHttpRequestException bad ? bad.StatusCode : StatusCodes.Status500InternalServerError);
+        services.Configure<ExceptionHandlerOptions>(options => options.StatusCodeSelector = exception => exception switch
+        {
+            BadHttpRequestException bad => bad.StatusCode,
+            DependencyUnavailableException => StatusCodes.Status503ServiceUnavailable,
+            _ => StatusCodes.Status500InternalServerError,
+        });
         // The same answer to a bad request in every environment.
         services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
 

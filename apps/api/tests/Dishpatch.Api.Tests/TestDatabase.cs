@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using Npgsql;
@@ -10,11 +9,9 @@ namespace Dishpatch.Api.Tests;
 /// PostgreSQL in a container, set up like the platform's: db/setup.sql is run by an administrator
 /// that has CREATEROLE and owns the database, and is not a superuser.
 /// </summary>
-public sealed partial class TestDatabase : IAsyncDisposable
+public sealed class TestDatabase : IAsyncDisposable
 {
     public const string Admin = "dishpatch_admin";
-
-    private static readonly string s_apps = FindApps();
 
     private readonly PostgreSqlContainer _container;
 
@@ -27,10 +24,9 @@ public sealed partial class TestDatabase : IAsyncDisposable
     /// <summary>The container, with the administrator and an empty database.</summary>
     public static async Task<TestDatabase> Start(CancellationToken cancel)
     {
-        var image = PostgresImage().Match(await File.ReadAllTextAsync(Path.Combine(s_apps, "compose.yaml"), cancel)).Groups[1].Value;
-        var container = new PostgreSqlBuilder(image)
-            .WithResourceMapping(FilePath.Of(Path.Combine(s_apps, "db/local-admin.sql")), DirectoryPath.Of("/docker-entrypoint-initdb.d/"))
-            .WithResourceMapping(FilePath.Of(Path.Combine(s_apps, "db/setup.sql")), DirectoryPath.Of("/sql/"))
+        var container = new PostgreSqlBuilder(Repository.Image("postgres"))
+            .WithResourceMapping(FilePath.Of(Path.Combine(Repository.Apps, "db/local-admin.sql")), DirectoryPath.Of("/docker-entrypoint-initdb.d/"))
+            .WithResourceMapping(FilePath.Of(Path.Combine(Repository.Apps, "db/setup.sql")), DirectoryPath.Of("/sql/"))
             .Build();
         await container.StartAsync(cancel);
         return new TestDatabase(container);
@@ -109,18 +105,4 @@ public sealed partial class TestDatabase : IAsyncDisposable
     public Task Unpause(CancellationToken cancel) => _container.UnpauseAsync(cancel);
 
     public ValueTask DisposeAsync() => _container.DisposeAsync();
-
-    private static string FindApps()
-    {
-        var folder = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(folder.FullName, "compose.yaml")))
-        {
-            folder = folder.Parent ?? throw new InvalidOperationException("compose.yaml was not found above the tests");
-        }
-
-        return folder.FullName;
-    }
-
-    [GeneratedRegex(@"image: (postgres:\S+@sha256:[0-9a-f]{64})")]
-    private static partial Regex PostgresImage();
 }

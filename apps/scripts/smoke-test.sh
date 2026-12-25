@@ -83,7 +83,9 @@ start_database() {
 if [[ "$service" == dishpatch-api ]]; then
   start_database
   database=(--network "$network" -v "$certs:/certs:ro" -e "DISHPATCH_DB_HOST=$db" -e DISHPATCH_DB_NAME=dishpatch)
-  settings=("${database[@]}" -e DISHPATCH_DB_TLS_CA_FILE=/certs/ca.crt -e DISHPATCH_DB_PASSWORD=smoke-API)
+  settings=("${database[@]}" -e DISHPATCH_DB_TLS_CA_FILE=/certs/ca.crt -e DISHPATCH_DB_PASSWORD=smoke-API
+    -e DISHPATCH_AUTH_ISSUER=https://idp.example.com -e DISHPATCH_AUTH_AUDIENCE=dishpatch-api
+    -e DISHPATCH_AUTH_CLIENT_ID=dishpatch-web)
   owner=("${database[@]}" -e DISHPATCH_DB_TLS_CA_FILE=/certs/ca.crt -e DISHPATCH_DB_OWNER_PASSWORD=smoke-OWNER)
   check "migrate ends with 0" docker run --rm "${hardened[@]}" "${owner[@]}" "$image" migrate
   check "seed-demo ends with 0" docker run --rm "${hardened[@]}" "${owner[@]}" "$image" seed-demo
@@ -110,6 +112,7 @@ check "the process runs as UID 1654" test "$(docker top "$container" -eo pid,uid
 
 if [[ "$service" == dishpatch-api ]]; then
   version=$(curl -fsS --max-time 5 "$http/api/version" || true)
+  check "a protected endpoint answers 401 without a token" test "$(status "$http/api/me")" = 401
   check "/api/version names the version" test -n "$(jq -r '.version // empty' <<<"$version")"
   if [[ -n "$expected_commit" ]]; then
     check "the commit is $expected_commit" test "$(jq -r .commit <<<"$version")" = "$expected_commit"

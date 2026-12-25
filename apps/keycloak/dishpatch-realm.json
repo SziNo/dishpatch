@@ -1,0 +1,392 @@
+{
+  "realm": "dishpatch",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "groups": [
+    {
+      "name": "staff"
+    },
+    {
+      "name": "admin"
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "dishpatch-web",
+      "name": "Dishpatch frontend",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5173/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "dishpatch-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "a2e4cc9a-a001-851a-8d9a-a69d6cfaf9f0",
+      "username": "customer-1",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "customer-1@example.com",
+      "firstName": "Demo Customer",
+      "lastName": "1",
+      "groups": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dishpatch",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "09c91012-2b67-80c8-ad0d-4d81880e7aaa",
+      "username": "customer-2",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "customer-2@example.com",
+      "firstName": "Demo Customer",
+      "lastName": "2",
+      "groups": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dishpatch",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "97b40779-6d3e-8378-a4bb-25aaa13e6599",
+      "username": "customer-3",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "customer-3@example.com",
+      "firstName": "Demo Customer",
+      "lastName": "3",
+      "groups": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dishpatch",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "ad34c5f4-8e0d-8356-afc4-e865fd528061",
+      "username": "customer-4",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "customer-4@example.com",
+      "firstName": "Demo Customer",
+      "lastName": "4",
+      "groups": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dishpatch",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "a362fbbc-684a-8a95-9528-ba6c85b5f42e",
+      "username": "customer-5",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "customer-5@example.com",
+      "firstName": "Demo Customer",
+      "lastName": "5",
+      "groups": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dishpatch",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "b58480b0-38b2-8aa5-bf48-8f78ef3a50b5",
+      "username": "staff-bistro",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "staff-bistro@example.com",
+      "firstName": "Staff of Example",
+      "lastName": "Bistro",
+      "groups": [
+        "/staff"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dishpatch",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "c98d92fa-37f0-848f-bee8-4012661157de",
+      "username": "staff-trattoria",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "staff-trattoria@example.com",
+      "firstName": "Staff of Example",
+      "lastName": "Trattoria",
+      "groups": [
+        "/staff"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dishpatch",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "4e353637-5dd9-8ca5-849f-1fc7393d5fa6",
+      "username": "staff-sushi",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "staff-sushi@example.com",
+      "firstName": "Staff of Example Sushi",
+      "lastName": "Bar",
+      "groups": [
+        "/staff"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dishpatch",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "919ae2e2-8e60-815c-a450-0307627b53b5",
+      "username": "staff-curry-house",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "staff-curry-house@example.com",
+      "firstName": "Staff of Example Curry",
+      "lastName": "House",
+      "groups": [
+        "/staff"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dishpatch",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "fa94e1a8-3638-804a-9532-d8a2ffe5ec4e",
+      "username": "staff-taqueria",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "staff-taqueria@example.com",
+      "firstName": "Staff of Example",
+      "lastName": "Taqueria",
+      "groups": [
+        "/staff"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dishpatch",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "e742cbf7-7f7f-89ba-a92b-7d4ba6a37e9c",
+      "username": "staff-night-grill",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "staff-night-grill@example.com",
+      "firstName": "Staff of Example Night",
+      "lastName": "Grill",
+      "groups": [
+        "/staff"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dishpatch",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "baac7a18-9e2a-8b88-a960-b9acf20472c2",
+      "username": "staff-noodle-bar",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "staff-noodle-bar@example.com",
+      "firstName": "Staff of Example Noodle",
+      "lastName": "Bar",
+      "groups": [
+        "/staff"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dishpatch",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "39c194dd-0f8d-8796-91f0-6df3eff8ee3a",
+      "username": "staff-corner-deli",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "staff-corner-deli@example.com",
+      "firstName": "Staff of Example Corner",
+      "lastName": "Deli",
+      "groups": [
+        "/staff"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dishpatch",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "9f61e0d4-2188-8976-9759-96c1415c42fb",
+      "username": "staff-goulash-house",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "staff-goulash-house@example.com",
+      "firstName": "Staff of Example Goulash",
+      "lastName": "House",
+      "groups": [
+        "/staff"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dishpatch",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "5abd67f7-0446-87f2-bf28-bcac3d64aec3",
+      "username": "staff-green-kitchen",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "staff-green-kitchen@example.com",
+      "firstName": "Staff of Example Green",
+      "lastName": "Kitchen",
+      "groups": [
+        "/staff"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dishpatch",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "a907daf3-d5c1-8088-9ec2-501a02184938",
+      "username": "staff-pancake-room",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "staff-pancake-room@example.com",
+      "firstName": "Staff of Example Pancake",
+      "lastName": "Room",
+      "groups": [
+        "/staff"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dishpatch",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "cea39083-8257-8a61-b4f6-e5f144883bf8",
+      "username": "staff-smokehouse",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "staff-smokehouse@example.com",
+      "firstName": "Staff of Example",
+      "lastName": "Smokehouse",
+      "groups": [
+        "/staff"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dishpatch",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "efbc6aaa-9802-87db-95ea-5ff01272cab4",
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin@example.com",
+      "firstName": "Demo",
+      "lastName": "Admin",
+      "groups": [
+        "/admin"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dishpatch",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

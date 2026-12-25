@@ -13,6 +13,11 @@ internal sealed class ApiProcess : IAsyncDisposable
 
     private ApiProcess(Process process) => _process = process;
 
+    /// <summary>Clients of the two ports, when the API is served.</summary>
+    public HttpClient Http { get; private set; } = new();
+
+    public HttpClient Management { get; private set; } = new();
+
     public string Output
     {
         get
@@ -34,21 +39,22 @@ internal sealed class ApiProcess : IAsyncDisposable
     }
 
     /// <summary>Starts the API and waits until it is alive.</summary>
-    /// <returns>The process and a client of its management port.</returns>
-    public static async Task<(ApiProcess Api, HttpClient Management)> Serve(
-        Dictionary<string, string> settings, CancellationToken cancel)
+    public static async Task<ApiProcess> Serve(IReadOnlyDictionary<string, string> settings, CancellationToken cancel)
     {
         var (http, management) = (FreePort(), FreePort());
-        settings["DISHPATCH_HTTP_PORT"] = $"{http}";
-        settings["DISHPATCH_MANAGEMENT_PORT"] = $"{management}";
-        var api = Start([], settings);
-        var client = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{management}") };
+        var api = Start([], new Dictionary<string, string>(settings)
+        {
+            ["DISHPATCH_HTTP_PORT"] = $"{http}",
+            ["DISHPATCH_MANAGEMENT_PORT"] = $"{management}",
+        });
+        api.Http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{http}") };
+        api.Management = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{management}") };
         for (var attempt = 0; attempt < 100 && !api._process.HasExited; attempt++)
         {
             try
             {
-                using var response = await client.GetAsync("/healthz", cancel);
-                return (api, client);
+                using var response = await api.Management.GetAsync("/healthz", cancel);
+                return api;
             }
             catch (HttpRequestException)
             {
@@ -68,6 +74,8 @@ internal sealed class ApiProcess : IAsyncDisposable
             await _process.WaitForExitAsync();
         }
 
+        Http.Dispose();
+        Management.Dispose();
         _process.Dispose();
     }
 
