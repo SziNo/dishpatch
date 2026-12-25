@@ -274,3 +274,54 @@ That the test does not check what its name says. Here the HMAC token was refused
 algorithms. A test is worth something once it has been seen to fail.
 
 </details>
+
+## A4a: restaurants, menus, the cache, the admin API
+
+1. Valkey is down. What does a customer notice, and what does `/readyz` say?
+
+<details>
+<summary>Answer</summary>
+
+The menu is a little slower, because it comes from the database. `/readyz` stays 200.
+
+**The trap:** "a dependency is down, so the pod is not ready". Every pod has the same Valkey, so all of them would leave the
+load balancer at once.
+
+</details>
+
+2. An admin changes a price, and the cache entry is removed. How can the old price still come back for a minute?
+
+<details>
+<summary>Answer</summary>
+
+A request reads the old menu from the database; the admin's change and the removal happen; then the request stores what it
+read. The entry's lifetime ends it. The order itself is always priced from the database.
+
+</details>
+
+3. A restaurant is open from 18:00 to 02:00 on Friday. Is it open on Saturday at 01:00, and on Friday at 01:00?
+
+<details>
+<summary>Answer</summary>
+
+Saturday 01:00: yes, that is still Friday's evening. Friday 01:00: no, that would be Thursday's.
+
+</details>
+
+4. Why does the image need time zone files, when the servers run in UTC?
+
+<details>
+<summary>Answer</summary>
+
+"Opens at 11:00" is local time, and its distance from UTC changes twice a year.
+
+</details>
+
+5. The hit rate falls to zero. Name two different causes, and say how the metric tells them apart.
+
+<details>
+<summary>Answer</summary>
+
+Valkey is away: the result is `error`. Valkey answers but has nothing (restarted, or full and evicting): the result is `miss`.
+
+</details>

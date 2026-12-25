@@ -36,6 +36,8 @@ RUN --mount=type=bind,from=nuget-cache,target=/nuget-cache \
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-noble-chiseled@sha256:b0d2fb5222beaf8dd6501192a8cafbef42a04fcfcc72602ecd4c4e756aacc2fb
 WORKDIR /app
 COPY --from=build /out .
+# The chiseled image has no time zones, and the opening hours need one.
+COPY --from=build /usr/share/zoneinfo /usr/share/zoneinfo
 # The base image sets 8080 here, but the ports come from DISHPATCH_*: empty, so nothing overlaps.
 ENV ASPNETCORE_HTTP_PORTS=
 # The "app" user of the base image, as a number: Kubernetes' runAsNonRoot needs one.

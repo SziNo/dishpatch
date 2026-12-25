@@ -52,12 +52,15 @@ internal sealed class TestIssuer : IAsyncDisposable
         return issuer;
     }
 
-    /// <summary>The API's sign-in settings, added to its database settings.</summary>
+    /// <summary>The API's other settings, added to its database settings. No Valkey listens there: it works without.</summary>
     public static Dictionary<string, string> Settings(string issuer, IReadOnlyDictionary<string, string> database) => new(database)
     {
         ["DISHPATCH_AUTH_ISSUER"] = issuer,
         ["DISHPATCH_AUTH_AUDIENCE"] = "dishpatch-api",
         ["DISHPATCH_AUTH_CLIENT_ID"] = "dishpatch-web",
+        ["DISHPATCH_CACHE_HOST"] = "127.0.0.1",
+        ["DISHPATCH_CACHE_PORT"] = "1",
+        ["DISHPATCH_CACHE_TLS"] = "Disable",
     };
 
     /// <summary>A good token, unless the test changes something.</summary>

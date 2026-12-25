@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
+using System.Text.Json;
 using Dishpatch.Shared.Http;
 using Dishpatch.Shared.Logging;
 using Dishpatch.Shared.Management;
@@ -73,6 +74,13 @@ public static class DishpatchDefaults
             context.ProblemDetails.Extensions["requestId"] = context.HttpContext.TraceIdentifier;
             // The same form as trace_id in the logs, not the whole traceparent.
             context.ProblemDetails.Extensions["traceId"] = Activity.Current?.TraceId.ToHexString();
+            if (context.ProblemDetails is HttpValidationProblemDetails invalid)
+            {
+                // The fields' names as the client wrote them: "openingHours", not "OpeningHours".
+                invalid.Errors = invalid.Errors.ToDictionary(
+                    error => string.Join('.', error.Key.Split('.').Select(JsonNamingPolicy.CamelCase.ConvertName)),
+                    error => error.Value);
+            }
         });
         services.Configure<ExceptionHandlerOptions>(options => options.StatusCodeSelector = exception => exception switch
         {

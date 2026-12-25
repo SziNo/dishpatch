@@ -10,7 +10,7 @@ namespace Dishpatch.Api.Endpoints;
 /// The people who have signed in, and the restaurant they work for. Who is staff or an admin is
 /// decided at the identity provider, not here.
 /// </summary>
-internal static partial class AdminUserEndpoints
+internal static class AdminUserEndpoints
 {
     public sealed record UserSummary(Guid Id, string DisplayName, Guid? RestaurantId, DateTimeOffset CreatedAt);
 
@@ -44,9 +44,8 @@ internal static partial class AdminUserEndpoints
     private static async Task<Results<NoContent, NotFound, ValidationProblem>> Assign(
         Guid id,
         Assignment assignment,
-        CurrentUser current,
         DishpatchDbContext database,
-        ILoggerFactory loggers,
+        AuditLog audit,
         CancellationToken cancel)
     {
         if (assignment.RestaurantId is { } restaurantId
@@ -64,13 +63,8 @@ internal static partial class AdminUserEndpoints
             return TypedResults.NotFound();
         }
 
-        var admin = await current.Get(cancel);
-        UserAssigned(loggers.CreateLogger("Dishpatch.Audit"), id, assignment.RestaurantId, admin.Id);
+        await audit.Write(
+            assignment.RestaurantId is null ? "user.restaurant.removed" : "user.restaurant.assigned", id, cancel);
         return TypedResults.NoContent();
     }
-
-    [LoggerMessage(
-        Level = LogLevel.Information,
-        Message = "User {TargetUserId} was assigned to restaurant {RestaurantId} by {AdminUserId}")]
-    private static partial void UserAssigned(ILogger logger, Guid targetUserId, Guid? restaurantId, Guid adminUserId);
 }

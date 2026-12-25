@@ -62,3 +62,11 @@ wrong.
   - "everyone who is signed in is a customer" is Claude Code's reading, not the brief's words: a question for Szino in the
     pull request;
   - the Cognito token in the tests is made from its documentation. A real one is a point for the platform.
+
+## A4a: restaurants, menus, the cache, the admin API
+
+- **Done alone:** the whole phase.
+- **Decided by Szino after A3:** everyone who is signed in is a customer; the master user on RDS owns the database, so
+  `setup.sql` needs no extra `GRANT`. That and the real Cognito token are checked in the platform's live test.
+- **Changed from the plan:** no OpenTelemetry package for Redis; the cache has its own span and counter.
+- **Went wrong, and found by a test:** a validation error named the C# property (`PriceCents`) and not the JSON field.
