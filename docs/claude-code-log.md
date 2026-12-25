@@ -34,3 +34,18 @@ wrong.
   - whether hiding the path of a 404 is worth it: it is safer for the triage, but a person who looks for a wrong link
     sees less;
   - `X-Forwarded-For` behind CloudFront is reasoned, not measured. It can only be measured on the platform.
+- **Szino corrected or decided:**
+  - behind a VPC origin the last hop is private, so CloudFront's ranges are probably not needed: a point to check, not a
+    requirement, as Claude Code had written;
+  - a 404 stays `(unmatched)`, without the path.
+
+## A2: the data model and the database
+
+- **Done alone:** the whole phase, the first one without an approved plan.
+- **Went wrong, and found by a test:**
+  - Claude Code trusted EF Core's lock for two migrations at once, and even wrote it into a comment. The test failed;
+  - `/readyz` hung for 44 seconds against a paused database. All tests were green: the only sign was a test that took 48
+    seconds;
+  - the first try to repair that, a driver setting, changed nothing when measured, and was removed.
+- **Unsure:** whether the administrator on the platform will own the database. If it does not, `setup.sql` needs
+  `GRANT CREATE ON DATABASE` first.

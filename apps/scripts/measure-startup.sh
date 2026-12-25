@@ -2,13 +2,16 @@
 # Measures an image: its size, the time from "docker start" to the first 200 on /readyz, and the
 # memory after it. The container has the limits given, and is made before the clock starts.
 #
-# Usage: scripts/measure-startup.sh <image> [runs] [cpus]
+# Usage: scripts/measure-startup.sh <image> [runs] [cpus] [docker options...]
+# The options are for "docker create", for example the settings and the network of a service that
+# needs a database (apps/api/README.md has the whole command).
 # Needs: docker, curl.
 set -euo pipefail
 
 image=${1:?usage: measure-startup.sh <image> [runs] [cpus]}
 runs=${2:-10}
 cpus=${3:-1}
+options=("${@:4}")
 container="dishpatch-measure-$$"
 trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
 
@@ -16,7 +19,7 @@ times=()
 memory=()
 for _ in $(seq "$runs"); do
   docker create --name "$container" --read-only --tmpfs /tmp --memory 256m --cpus "$cpus" \
-    -p 127.0.0.1:18081:8081 "$image" >/dev/null
+    -p 127.0.0.1:18081:8081 "${options[@]}" "$image" >/dev/null
   start=$(date +%s%N)
   docker start "$container" >/dev/null
   until curl -sf -o /dev/null --max-time 1 http://127.0.0.1:18081/readyz; do

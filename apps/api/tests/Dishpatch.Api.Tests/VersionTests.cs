@@ -6,14 +6,20 @@ using Microsoft.AspNetCore.Mvc.Testing;
 namespace Dishpatch.Api.Tests;
 
 /// <summary>The real Program.cs, in the test server.</summary>
-public sealed class VersionTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public sealed class VersionTests : IDisposable
 {
+    // These endpoints need no database, and nothing connects to it at the start.
+    private readonly WebApplicationFactory<Program> _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(host => host
+        .UseSetting("DISHPATCH_DB_HOST", "db.example.com")
+        .UseSetting("DISHPATCH_DB_NAME", "dishpatch")
+        .UseSetting("DISHPATCH_DB_PASSWORD", "unused"));
+
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
     [Fact]
     public async Task The_version_endpoint_names_the_version_and_the_commit()
     {
-        using var client = factory.CreateClient();
+        using var client = _factory.CreateClient();
 
         var version = await client.GetFromJsonAsync<JsonElement>("/api/version", Cancel);
 
@@ -24,11 +30,13 @@ public sealed class VersionTests(WebApplicationFactory<Program> factory) : IClas
     [Fact]
     public async Task An_unknown_path_is_a_problem()
     {
-        using var client = factory.CreateClient();
+        using var client = _factory.CreateClient();
 
         using var response = await client.GetAsync("/api/nothing-here", Cancel);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
     }
+
+    public void Dispose() => _factory.Dispose();
 }

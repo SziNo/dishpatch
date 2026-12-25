@@ -157,8 +157,10 @@ apps/scripts/measure-startup.sh dishpatch-api:local 7 1      # and 0.25 instead 
 
 ### For the platform
 
-- `DISHPATCH_TRUSTED_PROXIES` must also hold **CloudFront's ranges**. With only the private ranges, the last untrusted
-  address is CloudFront's, and `ip` shows that instead of the customer's.
+- **To check on the platform:** the client's IP behind CloudFront. With a VPC origin, CloudFront reaches the gateway from a
+  private network interface, so the last hop is a private address, and the VPC's range in `DISHPATCH_TRUSTED_PROXIES` is
+  probably enough, without CloudFront's ranges (it was on Timeledger). Corrected by Szino in A2: the first version of
+  this note called CloudFront's ranges a requirement.
 - A short `preStop` sleep is needed before SIGTERM (see the shared README).
 
 ### The code, with its comments
@@ -186,4 +188,101 @@ The route of a failed request, from `RequestInfo.cs`:
 // feature, so a failed request still has its template.
 var endpoint = context.Features.Get<IExceptionHandlerFeature>()?.Endpoint ?? context.GetEndpoint();
 return (endpoint as RouteEndpoint)?.RoutePattern.RawText ?? Unmatched;
+```
+
+## A2: the data model and the database
+
+### What was built
+
+- **`apps/db/setup.sql`**: the four roles, three schemas and the closed doors around them. It runs before the first
+  migration, and again whenever a password changes.
+- **`Dishpatch.Data`**: the model, the connection settings and the migrations, for every service.
+- **Two commands in the `api` image**: `migrate` and `seed-demo`.
+- **`/readyz` of `api`** asks the database.
+- **The demo city**: 12 restaurants, 18 users, 8 couriers.
+- **`apps/compose.yaml`**, its first version: PostgreSQL, the setup, the migration, the seed, the API.
+
+### Decisions
+
+- **One schema per service** (`dishpatch` for the API, `kitchen`, `dispatch`), all owned by `dishpatch_owner`. A role has
+  `USAGE` on its own schema only, so a forgotten grant cannot open another service's tables.
+- **The role names are fixed**, not settings. The migrations grant rights to them, and a migration must do the same
+  everywhere. The passwords are settings.
+- **The setup never names `NOSUPERUSER` and the like.** A new role has no such right anyway, and only a superuser may
+  write the word. Instead, the script stops when one of the roles already has a server-wide right.
+- **The administrator takes the `SET` right on the owner and gives it back** in the same transaction. PostgreSQL 16 and
+  later need it to create a schema for another role.
+- **The administrator must own the database**, besides `CREATEROLE`. The master user of RDS does, if the database was
+  made with the instance.
+- **The local stack and the tests use such an administrator too** (`db/local-admin.sql`). The container's superuser makes
+  it and is not used again, so a script that needs more fails here first.
+- **The grants are a migration of their own, table by table.** `RightsTests` holds the complete list of rights and fails
+  on any difference. Rejected: `ALTER DEFAULT PRIVILEGES`, which gives every new table the same rights.
+- **`migrate` is a command, not a migration bundle.** A bundle is one more binary to build and scan; the command uses the
+  same image, settings and logs.
+- **A lock of our own around the commands.** See "What went wrong" below.
+- **Money is whole cents.** The status is text with a check constraint: readable in SQL, and safe when the enum changes.
+- **An order reaches a status once at most**: the primary key of `order_events` is the order and the status. A message
+  that arrives twice cannot add a step.
+- **Demo ids come from names** (a hash), not from a random generator, so a new dish does not change the others. A test
+  fixes one id, because the Keycloak realm and the load generator will use them.
+- **`seed-demo` never changes data that is there.** If the demo data exists, it does nothing.
+- **Tracing SQL needs no package.** `Npgsql.OpenTelemetry` (chosen before A0) only registers the source by its name,
+  "Npgsql", so the shared library writes the name.
+- **Left for later:** the cart and the payment columns (A4b) and the workers' own state (A5).
+
+### What went wrong, and what it taught
+
+- **Two `migrate` at once failed on an empty database**, although EF Core has a lock for this: the second one stopped
+  with a duplicate key in the history table. Now each command first takes a PostgreSQL advisory lock.
+- **`/readyz` took 44 seconds when the database hung**, although its limit was 2. To cancel a query, the driver opens a new
+  connection to the same hanging server, and waits for that too. A Kubernetes probe would only have seen its own timeout,
+  and every probe would have held one more connection. Now the check stops waiting after 2 seconds, and the next probes
+  wait for the same query. Measured with `docker pause`: 1.9 to 2.0 seconds.
+
+### Results
+
+- 61 tests: 29 for `api`, with PostgreSQL 18.7 in containers, and 32 for the shared library.
+- The start, measured on 2026-12-25 on the developer's machine (WSL2), 7 starts each, 256 MB of memory:
+
+| CPU  | Ready (median) | In A1   | Memory after the start |
+| ---- | -------------- | ------- | ---------------------- |
+| 1    | 479 ms         | 438 ms  | 25 to 28 MiB           |
+| 0.25 | 1634 ms        | 1173 ms | 26 to 27 MiB           |
+
+- The image is 213 MB (186 MB in A1): EF Core and Npgsql. The command is in `apps/api/README.md`.
+- Five mistakes made on purpose in copies each failed a test: no `SET` right, `NOSUPERUSER` in the script, one grant too
+  many, no lock, and `PUBLIC` left on the database.
+
+### For the platform
+
+- `setup.sql` runs with `psql`, as the master user, before `migrate`. It needs the four passwords.
+- A readiness probe needs `timeoutSeconds: 3` or more: the default of 1 is less than the check's own limit of 2.
+- If the server logs statements (`log_statement`), it also logs the `ALTER ROLE ... PASSWORD` lines. The default does not.
+
+### The code, with its comments
+
+From `db/setup.sql`:
+
+```sql
+-- Since PostgreSQL 16 the creator of a role may manage it, but not act as it. Creating a schema
+-- for the owner needs that SET right, so take it here and give it back at the end.
+GRANT dishpatch_owner TO CURRENT_USER WITH INHERIT FALSE, SET TRUE;
+```
+
+From `DatabaseExtensions.cs`:
+
+```csharp
+lock (_lock)
+{
+    if (_running.IsCompleted)
+    {
+        _running = Ping();
+    }
+
+    running = _running;
+}
+
+// Stops waiting after the check's timeout, but does not cancel the query.
+await running.WaitAsync(cancellationToken);
 ```

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="EFCore.NamingConventions" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <!-- Npgsql's provider asks for an older patch of EF Core; this brings the newest one everywhere. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <!-- For "dotnet ef" only: it is not part of the published service. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Dishpatch.Shared/Dishpatch.Shared.csproj" />
+  </ItemGroup>
+</Project>

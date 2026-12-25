@@ -5,6 +5,10 @@
     <PublishReadyToRun Condition="'$(PublishReadyToRun)' == ''">true</PublishReadyToRun>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../../shared/src/Dishpatch.Data/Dishpatch.Data.csproj" />
     <ProjectReference Include="../../../shared/src/Dishpatch.Shared/Dishpatch.Shared.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Dishpatch.Api.Tests" />
   </ItemGroup>
 </Project>

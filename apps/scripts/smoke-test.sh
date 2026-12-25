@@ -1,16 +1,27 @@
 #!/usr/bin/env bash
 # Runs a built image the way the platform will: UID 1654, a read-only root filesystem, no
 # capabilities, limited memory and CPU. Checks the ports, the logs, wrong settings and the shutdown.
+# A service with a database gets a PostgreSQL that takes only TLS connections, set up by an
+# administrator that is not a superuser, and connects with TLS=VerifyFull like on the platform.
 #
 # Usage: scripts/smoke-test.sh <image> <service-name> [expected-commit]
-# Needs: docker, curl, jq.
+# Needs: docker, curl, jq, openssl.
 set -euo pipefail
 
 image=${1:?usage: smoke-test.sh <image> <service-name> [expected-commit]}
 service=${2:?usage: smoke-test.sh <image> <service-name> [expected-commit]}
 expected_commit=${3:-}
+apps=$(cd "$(dirname "$0")/.." && pwd)
 container="dishpatch-smoke-$$"
-trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+db="$container-db"
+network="$container-net"
+certs=$(mktemp -d)
+cleanup() {
+  docker rm -f -v "$container" "$db" >/dev/null 2>&1 || true
+  docker network rm "$network" >/dev/null 2>&1 || true
+  rm -rf "$certs"
+}
+trap cleanup EXIT
 
 failures=0
 check() { # check <description> <command...>
@@ -31,7 +42,56 @@ not_ours() {
 status() { curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$@" || true; }
 
 hardened=(--read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --memory 256m --cpus 1)
-docker run -d --name "$container" "${hardened[@]}" -p 127.0.0.1::8080 -p 127.0.0.1::8081 "$image" >/dev/null
+docker network create "$network" >/dev/null
+settings=() # what the service needs to start
+
+start_database() {
+  local image role
+  image=$(sed -n 's/^ *image: *\(postgres:[^ ]*@sha256:[0-9a-f]*\)$/\1/p' "$apps/compose.yaml" | sort -u)
+  # A CA and a server certificate for this run, and a CA that did not sign it.
+  for name in ca other-ca; do
+    openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=smoke-$name" \
+      -keyout "$certs/$name.key" -out "$certs/$name.crt" 2>/dev/null
+  done
+  openssl req -newkey rsa:2048 -nodes -subj "/CN=$db" -keyout "$certs/server.key" -out "$certs/server.csr" 2>/dev/null
+  printf 'subjectAltName=DNS:%s\n' "$db" >"$certs/san.ext"
+  openssl x509 -req -in "$certs/server.csr" -CA "$certs/ca.crt" -CAkey "$certs/ca.key" -CAcreateserial \
+    -days 1 -extfile "$certs/san.ext" -out "$certs/server.crt" 2>/dev/null
+  # Only TLS from the network, so a plain connection cannot pass by accident.
+  printf 'local all all trust\nhost all all 127.0.0.1/32 trust\nhostssl all all all scram-sha-256\n' >"$certs/pg_hba.conf"
+  chmod 755 "$certs"
+  chmod 644 "$certs"/*
+
+  docker run -d --name "$db" --network "$network" -e POSTGRES_PASSWORD=smoke \
+    -v "$certs:/certs-in:ro" -v "$apps/db:/sql:ro" \
+    -v "$apps/db/local-admin.sql:/docker-entrypoint-initdb.d/local-admin.sql:ro" \
+    --entrypoint bash "$image" -c '
+      mkdir /certs && cp /certs-in/server.* /certs-in/pg_hba.conf /certs/
+      chown postgres /certs/* && chmod 600 /certs/server.key
+      exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/certs/server.crt \
+        -c ssl_key_file=/certs/server.key -c hba_file=/certs/pg_hba.conf' >/dev/null
+  # Over TCP: the first start runs a temporary server that listens on its socket only.
+  for _ in $(seq 150); do
+    docker exec "$db" pg_isready -h 127.0.0.1 -q && break
+    sleep 0.2
+  done
+  local passwords=()
+  for role in OWNER API KITCHEN DISPATCH; do passwords+=(-e "DISHPATCH_DB_${role}_PASSWORD=smoke-$role"); done
+  docker exec "${passwords[@]}" "$db" psql -q -U dishpatch_admin -d dishpatch -f /sql/setup.sql
+}
+
+if [[ "$service" == dishpatch-api ]]; then
+  start_database
+  database=(--network "$network" -v "$certs:/certs:ro" -e "DISHPATCH_DB_HOST=$db" -e DISHPATCH_DB_NAME=dishpatch)
+  settings=("${database[@]}" -e DISHPATCH_DB_TLS_CA_FILE=/certs/ca.crt -e DISHPATCH_DB_PASSWORD=smoke-API)
+  owner=("${database[@]}" -e DISHPATCH_DB_TLS_CA_FILE=/certs/ca.crt -e DISHPATCH_DB_OWNER_PASSWORD=smoke-OWNER)
+  check "migrate ends with 0" docker run --rm "${hardened[@]}" "${owner[@]}" "$image" migrate
+  check "seed-demo ends with 0" docker run --rm "${hardened[@]}" "${owner[@]}" "$image" seed-demo
+  check "a server certificate of another CA is refused" bash -c '! "$@" >/dev/null' _ \
+    docker run --rm "${hardened[@]}" "${owner[@]}" -e DISHPATCH_DB_TLS_CA_FILE=/certs/other-ca.crt "$image" migrate
+fi
+
+docker run -d --name "$container" "${hardened[@]}" "${settings[@]}" -p 127.0.0.1::8080 -p 127.0.0.1::8081 "$image" >/dev/null
 http="http://$(docker port "$container" 8080/tcp)"
 management="http://$(docker port "$container" 8081/tcp)"
 
@@ -68,7 +128,7 @@ check "every log line is JSON with the service's name" \
   test "$(not_ours <<<"$logs")" = 0
 
 set +e
-wrong=$(docker run --rm "${hardened[@]}" -e DISHPATCH_HTTP_PORT=wrong-value "$image" 2>&1)
+wrong=$(docker run --rm "${hardened[@]}" "${settings[@]}" -e DISHPATCH_HTTP_PORT=wrong-value "$image" 2>&1)
 wrong_exit=$?
 set -e
 check "a wrong setting ends it with 1 (got $wrong_exit)" test "$wrong_exit" = 1

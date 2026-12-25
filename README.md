@@ -14,8 +14,8 @@ Work in progress, built phase by phase. Each phase is one or two pull requests.
 | Phase | What                                                                          | Status      |
 | ----- | ----------------------------------------------------------------------------- | ----------- |
 | A0    | the repository, the docs                                                      | done        |
-| A1    | the .NET skeleton, `api` with its image, minimal CI, the ruleset's checks     | in review   |
-| A2    | data model, migrations, the setup SQL and the database roles, `seed-demo`     | not started |
+| A1    | the .NET skeleton, `api` with its image, minimal CI, the ruleset's checks     | done        |
+| A2    | data model, migrations, the setup SQL and the database roles, `seed-demo`     | in review   |
 | A3    | sign-in, Keycloak, roles, staff and their restaurant                          | not started |
 | A4a   | restaurants, menus with the cache, the admin API                              | not started |
 | A4b   | cart, checkout, `payment-provider`, the resilient payment call                | not started |
@@ -51,16 +51,19 @@ docs/                   brief, notes, questions, the log
 
 ## Run it
 
-With the .NET SDK named in [`apps/global.json`](apps/global.json), from `apps/`:
+With Docker:
 
 ```bash
-dotnet run --project api/src/Dishpatch.Api   # http://localhost:8080/api/version, http://localhost:8081/metrics
+docker compose --file apps/compose.yaml up --build --detach
+curl http://localhost:8080/api/version       # health and metrics are on http://localhost:8081
+docker compose --file apps/compose.yaml down # add --volumes to delete the data too
 ```
 
 ## Documentation
 
 - [`apps/api/README.md`](apps/api/README.md): the API: endpoints, tests, the image.
 - [`apps/shared/README.md`](apps/shared/README.md): settings, logs, metrics and health checks of every service.
+- [`apps/db/README.md`](apps/db/README.md): the roles, the setup SQL, the schemas, new migrations.
 - [`docs/project-brief.md`](docs/project-brief.md): the brief the project started from.
 - [`docs/project-notes.md`](docs/project-notes.md): what was built, why, and how, phase by phase.
 - [`docs/project-questions.md`](docs/project-questions.md): check questions about each phase.

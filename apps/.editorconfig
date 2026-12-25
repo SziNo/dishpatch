@@ -28,5 +28,9 @@ dotnet_diagnostic.SYSLIB1015.severity = none
 # Test names read like sentences, with underscores.
 dotnet_diagnostic.CA1707.severity = none
 
+[**/Migrations/*.cs]
+# Written by "dotnet ef".
+generated_code = true
+
 [*.md]
 trim_trailing_whitespace = false
