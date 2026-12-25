@@ -376,3 +376,56 @@ Retries: the provider fails or is slow, and each order makes up to three calls. 
 provider down; the circuit breaker stops it.
 
 </details>
+
+## A5a: the outbox, the queues, the kitchen
+
+1. The relay sent a message and died before it marked the row. What happens?
+
+<details>
+<summary>Answer</summary>
+
+Another relay sends it again. The kitchen finds the ticket with that order's id and changes nothing.
+
+**The trap:** "mark first, then send". Then a crash in between loses the message for good.
+
+</details>
+
+2. SQS is away for ten minutes. What does a customer see, and which metric shows the problem?
+
+<details>
+<summary>Answer</summary>
+
+The checkout works, and the order stays `Paid`. `dishpatch_outbox_messages` and `dishpatch_outbox_oldest_age_seconds` grow. `/readyz` of
+`api` stays 200, on purpose.
+
+</details>
+
+3. `accepted` arrives after `ready`. What is the order's status, and what is in its timeline?
+
+<details>
+<summary>Answer</summary>
+
+The status stays `ready`. The timeline gets both steps, in the right order, because it is sorted by status.
+
+</details>
+
+4. Why is there a visibility timeout of 30 seconds, and what would 1 second do?
+
+<details>
+<summary>Answer</summary>
+
+For that time the message is hidden from the other workers. With 1 second, a slow but healthy worker's message would go to a
+second worker as well, and a good message could reach the dead-letter queue.
+
+</details>
+
+5. Two pods report `dishpatch_queue_messages` = 40. How many messages are waiting?
+
+<details>
+<summary>Answer</summary>
+
+40. Both pods ask SQS about the same queue. Use `max`.
+
+**The trap:** `sum`, which is right for counters like `dishpatch_messages_processed_total`.
+
+</details>

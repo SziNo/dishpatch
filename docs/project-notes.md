@@ -527,3 +527,98 @@ From `PaymentClient.cs`:
 // The "Http..." options matter: Polly's general ones do not see a 5xx as a failure.
 pipeline.AddTimeout(settings.TotalTimeout);
 ```
+
+## A5a: the outbox, the queues, the kitchen
+
+### What was built
+
+- **`Dishpatch.Messaging`**, a shared library: the outbox relay, the queue consumer, the queues' metrics.
+- **`kitchen-worker`**: a paid order becomes a ticket, and the ticket goes through `accepted`, `preparing` and `ready`.
+- **In `api`**: the consumer that writes the workers' steps into the orders, and the clean-up of abandoned orders (left from A4b).
+- **ElasticMQ** in `compose.yaml`, with the queues `kitchen`, `dispatch` and `status`, each with a dead-letter queue.
+- **Two test projects**: the kitchen alone, and all the services together. The helpers are now a library, `Dishpatch.Testing`.
+
+### How an order travels
+
+1. `api`, one transaction: the order is `paid`, and `order.paid` is in the outbox.
+2. The relay of any `api` pod sends it to the queue `kitchen`.
+3. The kitchen inserts a ticket. Later, one transaction per step: the ticket's new status and a message in the kitchen's own
+   outbox.
+4. The kitchen's relay sends `order.status` to `api`, and `order.ready` to dispatch at the end.
+5. `api` adds the step to the order's timeline.
+
+### Decisions
+
+- **An outbox and not a direct send.** A process can die between "saved" and "sent". The row and the change are one
+  transaction, so neither can exist alone.
+- **The relay sends first and marks after.** A crash in between sends the message twice, never zero times. So every consumer
+  is idempotent.
+- **Idempotent by the data, not by a list of message ids.** A ticket's key is the order's id; a timeline step's key is the order
+  and the status. The tables `processed_messages` of A2 are gone: such a list grows, needs a clean-up, and does not see two
+  different messages that say the same.
+- **A late step joins the timeline but never takes the order back.** SQS standard queues give no order. Rejected: FIFO queues,
+  which cost more, have lower limits, and still need idempotent consumers.
+- **The timeline is ordered by status, not by time.** The times come from the clocks of several machines.
+- **The simulation's next step is a time in the database**, not a timer in a process. Any worker goes on with it, and nothing
+  is lost when one dies. Rejected: SQS delay messages, which end at 15 minutes and cannot be looked at.
+- **`FOR UPDATE SKIP LOCKED`** shares the rows between the copies. No leader election is needed.
+- **A failed message waits longer after every failure**, and five failures end in the dead-letter queue. The log line has the
+  ids and the attempt, not the body.
+- **A stop does not cut off the running receive.** See the next part.
+- **The region and the endpoint come from the queue's URL**, so no setting can contradict it.
+- **`api` stays ready without SQS**: orders wait in the outbox. A worker is not ready without its queue; that stops a rollout with
+  wrong settings.
+- **The age of the oldest message is an estimate.** Only CloudWatch knows it. The platform can use CloudWatch's
+  `ApproximateAgeOfOldestMessage` instead.
+
+### What went wrong, and what it taught
+
+- **A stopped worker took messages with it.** It cancelled its long poll on SIGTERM, but the emulator could still give a message to
+  the closed connection, and then nobody saw it for 30 seconds. Every rollout would have delayed some orders. Now the poll is 5
+  seconds long and is left to end. The tests found it, because the worker of one test took the messages of the next one.
+  Whether the real SQS does the same was not measured; the fix is right in both cases.
+- **`Paid` came before `Placed`** in one timeline. The clock of the development machine (WSL) jumped back by a second about every
+  30 seconds, measured with a small script. On a cluster the same comes from the clocks of two nodes.
+- **Two tests were too weak.** Of three mistakes made on purpose, two went through at first: a stop that cuts off the receive, and
+  the kitchen without its row lock. The tests are stronger now, and all three are caught.
+- **Two programs could get the same free port** when three test projects run at once. The tests then talked to the wrong one.
+
+### Results
+
+- The tests stop SQS and bring it back, kill a worker in the middle of its work, send messages twice, in the wrong order and
+  broken ones, and follow one trace id through both services.
+- The compose check follows a real order to `Ready`.
+- `scripts/measure-startup.sh dishpatch-kitchen-worker:local 7 1 ...` (the settings as for `api`): 218 MB, ready in 978 ms
+  (median; 789 to 1027), 49 to 53 MiB of memory.
+
+### For the platform
+
+- The queues: visibility timeout 30 seconds, `maxReceiveCount` 5. The rights of each service are in
+  [`apps/shared/README.md`](../apps/shared/README.md#messages).
+- To check there: a message sent while a worker stops arrives without a delay on the real SQS.
+- Scale the workers on `dishpatch_queue_messages`, or on the queue's own CloudWatch metrics when no worker runs.
+
+### The first SLIs of the queues
+
+| SLI               | Good means                                              |
+| ----------------- | ------------------------------------------------------- |
+| message freshness | p95 of `dishpatch_message_wait_seconds` under 5 seconds |
+| nothing is lost   | `dishpatch_queue_messages{queue=~".*-dlq"}` is 0        |
+| the outbox flows  | `dishpatch_outbox_oldest_age_seconds` under 10          |
+
+### The code, with its comments
+
+From `OutboxRelay.cs`:
+
+```csharp
+// The span's id, so the consumer's span is its child: one order is one trace.
+[ReceivedMessage.TraceAttribute] = Text(spans[index].Id!),
+```
+
+From `QueueWatcher.cs`:
+
+```csharp
+// SQS does not tell the age (only CloudWatch does). The queue is roughly in order, so
+// what still waits was sent after the last message we got.
+var last = Interlocked.Read(ref _lastSentMs);
+```

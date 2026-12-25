@@ -4,10 +4,10 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 
-namespace Dishpatch.Api.Tests;
+namespace Dishpatch.Testing;
 
 /// <summary>A payment provider that behaves as badly as a test asks, and remembers its calls.</summary>
-internal sealed class FakePayments : IAsyncDisposable
+public sealed class FakePayments : IAsyncDisposable
 {
     private readonly WebApplication _app;
 

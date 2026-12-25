@@ -37,15 +37,16 @@ public sealed class RightsTests(DemoDatabase demo)
             dishpatch_api dishpatch.restaurants INSERT,SELECT,UPDATE
             dishpatch_api dishpatch.users INSERT,SELECT,UPDATE
             dishpatch_dispatch dispatch.couriers SELECT
-            dishpatch_dispatch dispatch.processed_messages DELETE,INSERT,SELECT
-            dishpatch_kitchen kitchen.processed_messages DELETE,INSERT,SELECT
+            dishpatch_dispatch dispatch.outbox_messages DELETE,INSERT,SELECT,UPDATE
+            dishpatch_kitchen kitchen.outbox_messages DELETE,INSERT,SELECT,UPDATE
+            dishpatch_kitchen kitchen.tickets INSERT,SELECT,UPDATE
             """.ReplaceLineEndings("\n"),
             string.Join('\n', rights));
     }
 
     [Theory]
     [InlineData("dishpatch_api", "DELETE FROM dishpatch.orders")]
-    [InlineData("dishpatch_api", "SELECT * FROM kitchen.processed_messages")]
+    [InlineData("dishpatch_api", "SELECT * FROM kitchen.tickets")]
     [InlineData("dishpatch_api", "SELECT * FROM dishpatch.migrations_history")]
     [InlineData("dishpatch_api", "CREATE TABLE dishpatch.mine (id int)")]
     [InlineData("dishpatch_api", "CREATE TABLE public.mine (id int)")]
@@ -53,7 +54,7 @@ public sealed class RightsTests(DemoDatabase demo)
     [InlineData("dishpatch_api", "SET ROLE dishpatch_owner")]
     [InlineData("dishpatch_kitchen", "SELECT * FROM dishpatch.orders")]
     [InlineData("dishpatch_kitchen", "UPDATE dishpatch.orders SET status = 'delivered'")]
-    [InlineData("dishpatch_kitchen", "SELECT * FROM dispatch.processed_messages")]
+    [InlineData("dishpatch_kitchen", "SELECT * FROM dispatch.outbox_messages")]
     [InlineData("dishpatch_dispatch", "SELECT * FROM dishpatch.users")]
     [InlineData("dishpatch_dispatch", "UPDATE dispatch.couriers SET name = 'x'")]
     public async Task A_service_cannot_reach_what_is_not_its_own(string role, string sql)
@@ -61,17 +62,5 @@ public sealed class RightsTests(DemoDatabase demo)
         var refused = await Assert.ThrowsAsync<PostgresException>(() => demo.Database.Query(role, sql, Cancel));
 
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, refused.SqlState);
-    }
-
-    [Theory]
-    [InlineData("dishpatch_kitchen", "kitchen")]
-    [InlineData("dishpatch_dispatch", "dispatch")]
-    public async Task A_worker_marks_a_message_as_handled_only_once(string role, string schema)
-    {
-        var insert = $"INSERT INTO {schema}.processed_messages VALUES ('{Guid.NewGuid()}', now()) RETURNING message_id";
-
-        Assert.Single(await demo.Database.Query(role, insert, Cancel));
-        var twice = await Assert.ThrowsAsync<PostgresException>(() => demo.Database.Query(role, insert, Cancel));
-        Assert.Equal(PostgresErrorCodes.UniqueViolation, twice.SqlState);
     }
 }

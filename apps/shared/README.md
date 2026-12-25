@@ -78,3 +78,40 @@ and are exported without further setup.
 - **Errors** are `application/problem+json` with `requestId` and `traceId`, in every environment.
 - **SIGTERM:** no new connections, and the running requests are finished. The platform still needs a short `preStop`
   sleep: a pod can receive new requests for a moment after SIGTERM, until every proxy knows that it is going away.
+
+## Messages
+
+`Dishpatch.Messaging` sends and receives them. SQS delivers at least once and in any order, and the code expects both.
+
+- **Sending:** `AddMessage` writes a row into the outbox of the service's own schema, in the transaction of the change itself.
+  Every copy of the service runs a relay that sends the rows and marks them. Sent rows are deleted after a day.
+- **Receiving:** two loops, up to ten messages each. A message is deleted after it was handled. After a failure it comes back after
+  5, 10, 20 and 40 seconds, and the fifth failure sends it to the dead-letter queue.
+- **The trace** goes along in the attribute `traceparent`, through the outbox too, so one order is one trace.
+- **SIGTERM:** the running receive ends by itself (5 seconds at most), and what it brought is handled.
+
+A queue needs a visibility timeout of 30 seconds and a redrive policy with `maxReceiveCount` 5. The local ones are in
+[`queues/elasticmq.conf`](../queues/elasticmq.conf).
+
+| Variable                                                                                    | Default      | Meaning                                                                    |
+| ------------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------- |
+| `DISHPATCH_QUEUE_KITCHEN_URL`, `DISHPATCH_QUEUE_DISPATCH_URL`, `DISHPATCH_QUEUE_STATUS_URL` | required     | the queues the service uses; the region and the endpoint come from the URL |
+| the same with `_DLQ_URL`                                                                    | not measured | the dead-letter queue of the queue the service reads, for its depth        |
+| `DISHPATCH_QUEUE_RETRY_SECONDS`                                                             | `5`          | the wait after the first failure; it doubles                               |
+
+The credentials come from the AWS SDK's default chain. A service needs `sqs:SendMessage` on the queues it writes to;
+`sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:ChangeMessageVisibility` and `sqs:GetQueueAttributes` on the one it reads; and
+`sqs:GetQueueAttributes` on that one's dead-letter queue.
+
+| Metric                                           | Labels                                   | Meaning                                                                          |
+| ------------------------------------------------ | ---------------------------------------- | -------------------------------------------------------------------------------- |
+| `dishpatch_messages_published_total`             | `queue`, `type`                          | sent                                                                             |
+| `dishpatch_messages_processed_total`             | `queue`, `type`, `result`: `ok`, `error` | handled; every failed attempt counts                                             |
+| `dishpatch_message_duration_seconds` (histogram) | `queue`, `result`                        | the handling of one message                                                      |
+| `dishpatch_message_wait_seconds` (histogram)     | `queue`                                  | from the sending to the first attempt                                            |
+| `dishpatch_queue_messages`                       | `queue`, `state`: `visible`, `in_flight` | the depth of the queue the service reads; its dead-letter queue is `<queue>-dlq` |
+| `dishpatch_queue_oldest_age_seconds`             | `queue`                                  | the age of the oldest waiting message at most: an estimate                       |
+| `dishpatch_outbox_messages`                      |                                          | rows that are not sent yet                                                       |
+| `dishpatch_outbox_oldest_age_seconds`            |                                          | the age of the oldest of them                                                    |
+
+The last four describe something shared, so every copy reports the same number: use `max`, not `sum`.

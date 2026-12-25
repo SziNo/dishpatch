@@ -18,8 +18,8 @@ Work in progress, built phase by phase. Each phase is one or two pull requests.
 | A2    | data model, migrations, the setup SQL and the database roles, `seed-demo`     | done        |
 | A3    | sign-in, Keycloak, roles, staff and their restaurant                          | done        |
 | A4a   | restaurants, menus with the cache, the admin API                              | done        |
-| A4b   | cart, checkout, `payment-provider`, the resilient payment call                | in review   |
-| A5a   | the outbox and its relay, the queues, `kitchen-worker`                        | not started |
+| A4b   | cart, checkout, `payment-provider`, the resilient payment call                | done        |
+| A5a   | the outbox and its relay, the queues, `kitchen-worker`                        | in review   |
 | A5b   | `dispatch-worker`, the order board API, one order as one trace                | not started |
 | A6    | live tracking with SignalR and the Valkey backplane                           | not started |
 | A7    | frontend: sign-in, restaurants, menu, cart, checkout, the OpenAPI drift check | not started |
@@ -65,7 +65,9 @@ restaurant, and `admin`. The password of each is `dishpatch`. They can sign in o
 ## Documentation
 
 - [`apps/api/README.md`](apps/api/README.md): the API: endpoints, tests, the image.
-- [`apps/shared/README.md`](apps/shared/README.md): settings, logs, metrics and health checks of every service.
+- [`apps/shared/README.md`](apps/shared/README.md): settings, logs, metrics, health checks and messages of every service.
+- [`apps/kitchen-worker/README.md`](apps/kitchen-worker/README.md) and
+  [`apps/payment-provider/README.md`](apps/payment-provider/README.md): the simulations.
 - [`apps/db/README.md`](apps/db/README.md): the roles, the setup SQL, the schemas, new migrations.
 - [`docs/project-brief.md`](docs/project-brief.md): the brief the project started from.
 - [`docs/project-notes.md`](docs/project-notes.md): what was built, why, and how, phase by phase.

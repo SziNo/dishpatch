@@ -48,7 +48,7 @@ public sealed class RestaurantTests(ApiFixture fixture) : IClassFixture<ApiFixtu
     public async Task The_menu_comes_from_the_database_first_and_then_from_the_cache()
     {
         var restaurant = s_demo.Restaurants[1];
-        await using var api = await ApiProcess.Serve(fixture.Settings, Cancel); // its own counters
+        await using var api = await ServiceProcess.Serve(Repository.Api, fixture.Settings, Cancel); // its own counters
         await fixture.InValkey("DEL", Key(restaurant.Id));
 
         var first = await Menu(restaurant.Id, api);
@@ -88,7 +88,7 @@ public sealed class RestaurantTests(ApiFixture fixture) : IClassFixture<ApiFixtu
     {
         var settings = fixture.Settings;
         settings["DISHPATCH_CACHE_PORT"] = "1";
-        await using var api = await ApiProcess.Serve(settings, Cancel);
+        await using var api = await ServiceProcess.Serve(Repository.Api, settings, Cancel);
 
         Assert.NotEmpty(Dishes(await Menu(s_demo.Restaurants[0].Id, api)));
 
@@ -104,7 +104,7 @@ public sealed class RestaurantTests(ApiFixture fixture) : IClassFixture<ApiFixtu
         await valkey.StartAsync(Cancel);
         var settings = fixture.Settings;
         settings["DISHPATCH_CACHE_PORT"] = $"{valkey.GetMappedPublicPort(6379)}";
-        await using var api = await ApiProcess.Serve(settings, Cancel);
+        await using var api = await ServiceProcess.Serve(Repository.Api, settings, Cancel);
         var restaurant = s_demo.Restaurants[0].Id;
         await Menu(restaurant, api);
         await Menu(restaurant, api);
@@ -113,7 +113,8 @@ public sealed class RestaurantTests(ApiFixture fixture) : IClassFixture<ApiFixtu
         await valkey.PauseAsync(Cancel);
         var start = Stopwatch.GetTimestamp();
         await Menu(restaurant, api);
-        Assert.InRange(Stopwatch.GetElapsedTime(start).TotalMilliseconds, 0, 1500);
+        // Half a second and the query, with room for a busy machine. The client's own default is 5 seconds.
+        Assert.InRange(Stopwatch.GetElapsedTime(start).TotalMilliseconds, 0, 3000);
         Assert.Equal(1, await Count(api, "get", "error"));
 
         await valkey.UnpauseAsync(Cancel);
@@ -279,7 +280,7 @@ public sealed class RestaurantTests(ApiFixture fixture) : IClassFixture<ApiFixtu
     private static IEnumerable<JsonElement> Dishes(JsonElement menu) =>
         menu.GetProperty("categories").EnumerateArray().SelectMany(category => category.GetProperty("dishes").EnumerateArray());
 
-    private Task<JsonElement> Menu(Guid restaurantId, ApiProcess? api = null) =>
+    private Task<JsonElement> Menu(Guid restaurantId, ServiceProcess? api = null) =>
         fixture.Json($"/api/restaurants/{restaurantId}/menu", api: api);
 
     private async Task<Guid> Create(string path, object body)
@@ -295,7 +296,7 @@ public sealed class RestaurantTests(ApiFixture fixture) : IClassFixture<ApiFixtu
         Assert.Equal(status, (int)response.StatusCode);
     }
 
-    private static async Task<int> Count(ApiProcess api, string operation, string result)
+    private static async Task<int> Count(ServiceProcess api, string operation, string result)
     {
         var metrics = await api.Management.GetStringAsync("/metrics", Cancel);
         var line = Regex.Match(

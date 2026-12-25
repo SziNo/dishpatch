@@ -7,6 +7,7 @@ using Dishpatch.Api.Orders;
 using Dishpatch.Api.Payments;
 using Dishpatch.Api.Restaurants;
 using Dishpatch.Data;
+using Dishpatch.Messaging;
 using Dishpatch.Shared;
 using Dishpatch.Shared.Logging;
 using Dishpatch.Shared.Settings;
@@ -30,6 +31,7 @@ try
     var auth = AuthSettings.Read(reader);
     var cache = CacheSettings.Read(reader);
     var payment = PaymentSettings.Read(reader);
+    var queues = QueueSettings.Read(reader, consumes: QueueInfo.Status, QueueInfo.Kitchen);
     var timeZone = reader.TimeZone("DISHPATCH_TIME_ZONE", "Europe/Budapest");
     reader.ThrowIfInvalid();
     builder.Services.AddDishpatchDatabase(database, ServiceName);
@@ -45,6 +47,8 @@ try
     builder.Services.AddPayments(payment);
     builder.Services.AddScoped<CartStore>();
     builder.Services.AddScoped<Checkout>();
+    builder.Services.AddMessaging<StatusMessages>(queues, DatabaseSchemas.Api, readyNeedsQueue: false);
+    builder.Services.AddHostedService<AbandonedOrders>();
     builder.Services.AddValidation(); // the [Range] and the like on the endpoints' parameters
     builder.Services.ConfigureHttpJsonOptions(json =>
     {

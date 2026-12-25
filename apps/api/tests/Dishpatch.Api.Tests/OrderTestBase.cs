@@ -1,8 +1,6 @@
-using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Dishpatch.Api.Demo;
 using Dishpatch.Data.Model;
 
@@ -33,30 +31,12 @@ public abstract class OrderTestBase(ApiFixture fixture, DemoDatabase demo) : ICl
 
     protected static string? Code(JsonElement problem) => problem.GetProperty("code").GetString();
 
-    protected static async Task WaitFor(Func<Task<bool>> condition)
-    {
-        var start = Stopwatch.GetTimestamp();
-        while (!await condition())
-        {
-            Assert.InRange(Stopwatch.GetElapsedTime(start).TotalSeconds, 0, 10);
-            await Task.Delay(20, Cancel);
-        }
-    }
-
-    /// <summary>The value of the one line with this name and these labels; 0 when there is none yet.</summary>
-    private protected static async Task<double> Metric(ApiProcess api, string name, string labels)
-    {
-        var metrics = await api.Management.GetStringAsync("/metrics", Cancel);
-        var lines = metrics.Split('\n').Where(line => Regex.IsMatch(line, $"^{name}[{{ ]") && line.Contains(labels, StringComparison.Ordinal)).ToList();
-        return lines.Count == 0 ? 0 : double.Parse(Assert.Single(lines).Split("} ")[1].Split(' ')[0], null);
-    }
-
     protected string NewCustomer() => fixture.Issuer.Token(Guid.NewGuid().ToString());
 
     protected Task<List<string>> Sql(string sql) => demo.Database.Query("dishpatch_api", sql, Cancel);
 
     /// <summary>An API with short timeouts of its own, so its counters and its circuit are its own too.</summary>
-    private protected Task<ApiProcess> Serve(string payments, params (string Name, string Value)[] changes)
+    private protected Task<ServiceProcess> Serve(string payments, params (string Name, string Value)[] changes)
     {
         var settings = fixture.Settings;
         settings["DISHPATCH_PAYMENT_URL"] = payments;
@@ -66,17 +46,17 @@ public abstract class OrderTestBase(ApiFixture fixture, DemoDatabase demo) : ICl
             settings[name] = value;
         }
 
-        return ApiProcess.Serve(settings, Cancel);
+        return ServiceProcess.Serve(Repository.Api, settings, Cancel);
     }
 
-    private protected async Task<JsonElement> Put(string customer, Guid dishId, int quantity, ApiProcess? api = null)
+    private protected async Task<JsonElement> Put(string customer, Guid dishId, int quantity, ServiceProcess? api = null)
     {
         using var response = await fixture.Send("PUT", $"/api/cart/items/{dishId}", customer, new { quantity }, api);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await response.Content.ReadFromJsonAsync<JsonElement>(Cancel);
     }
 
-    private protected async Task<(HttpStatusCode Status, JsonElement Body)> Checkout(string customer, object input, ApiProcess? api = null)
+    private protected async Task<(HttpStatusCode Status, JsonElement Body)> Checkout(string customer, object input, ServiceProcess? api = null)
     {
         using var response = await fixture.Send("POST", "/api/orders", customer, input, api);
         return (response.StatusCode, await response.Content.ReadFromJsonAsync<JsonElement>(Cancel));

@@ -1,6 +1,4 @@
-[assembly: AssemblyFixture(typeof(Dishpatch.Api.Tests.DemoDatabase))]
-
-namespace Dishpatch.Api.Tests;
+namespace Dishpatch.Testing;
 
 /// <summary>One database for the whole test run: set up, migrated and seeded with the real commands.</summary>
 public sealed class DemoDatabase : IAsyncLifetime
@@ -17,7 +15,7 @@ public sealed class DemoDatabase : IAsyncLifetime
         Assert.True(setup.ExitCode == 0, setup.Stderr);
         foreach (var command in new[] { "migrate", "seed-demo" })
         {
-            var (exitCode, output) = await ApiProcess.Run(command, OwnerSettings, cancel);
+            var (exitCode, output) = await ServiceProcess.Run(Repository.Api, command, OwnerSettings, cancel);
             Assert.True(exitCode == 0, output);
         }
     }

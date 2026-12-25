@@ -3,10 +3,10 @@
 # capabilities, limited memory and CPU. Checks the ports, the logs, wrong settings and the shutdown.
 # A service with a database gets a PostgreSQL that takes only TLS connections, set up by an
 # administrator that is not a superuser, and connects with TLS=VerifyFull like on the platform. The
-# API's Valkey takes only TLS connections with a password, like ElastiCache.
+# API's Valkey takes only TLS connections with a password, like ElastiCache. SQS is the emulator.
 #
 # Usage: scripts/smoke-test.sh <image> <service-name> [expected-commit]
-# Needs: docker, curl, jq, openssl.
+# Needs: docker, curl, jq, openssl; for a worker also dishpatch-api:local, which makes the tables.
 set -euo pipefail
 
 image=${1:?usage: smoke-test.sh <image> <service-name> [expected-commit]}
@@ -16,10 +16,11 @@ apps=$(cd "$(dirname "$0")/.." && pwd)
 container="dishpatch-smoke-$$"
 db="$container-db"
 valkey="$container-valkey"
+sqs="$container-sqs"
 network="$container-net"
 certs=$(mktemp -d)
 cleanup() {
-  docker rm -f -v "$container" "$db" "$valkey" >/dev/null 2>&1 || true
+  docker rm -f -v "$container" "$db" "$valkey" "$sqs" >/dev/null 2>&1 || true
   docker network rm "$network" >/dev/null 2>&1 || true
   rm -rf "$certs"
 }
@@ -90,11 +91,22 @@ start_valkey() { # with the certificates that start_database made
     --tls-auth-clients no --requirepass smoke-VALKEY --save "" >/dev/null
 }
 
+start_queues() {
+  local image name
+  image=$(sed -n 's/^ *image: *\(softwaremill\/elasticmq-native:[^ ]*@sha256:[0-9a-f]*\)$/\1/p' "$apps/compose.yaml")
+  docker run -d --name "$sqs" --network "$network" -v "$apps/queues/elasticmq.conf:/opt/elasticmq.conf:ro" "$image" >/dev/null
+  queues=(-e AWS_ACCESS_KEY_ID=smoke -e AWS_SECRET_ACCESS_KEY=smoke)
+  for name in kitchen dispatch status; do
+    queues+=(-e "DISHPATCH_QUEUE_${name^^}_URL=http://$sqs:9324/000000000000/dishpatch-$name")
+  done
+}
+
 if [[ "$service" == dishpatch-api ]]; then
   start_database
   start_valkey
+  start_queues
   database=(--network "$network" -v "$certs:/certs:ro" -e "DISHPATCH_DB_HOST=$db" -e DISHPATCH_DB_NAME=dishpatch)
-  settings=("${database[@]}" -e DISHPATCH_DB_TLS_CA_FILE=/certs/ca.crt -e DISHPATCH_DB_PASSWORD=smoke-API
+  settings=("${database[@]}" "${queues[@]}" -e DISHPATCH_DB_TLS_CA_FILE=/certs/ca.crt -e DISHPATCH_DB_PASSWORD=smoke-API
     -e DISHPATCH_AUTH_ISSUER=https://idp.example.com -e DISHPATCH_AUTH_AUDIENCE=dishpatch-api
     -e DISHPATCH_AUTH_CLIENT_ID=dishpatch-web
     -e "DISHPATCH_CACHE_HOST=$valkey" -e DISHPATCH_CACHE_PASSWORD=smoke-VALKEY
@@ -105,6 +117,17 @@ if [[ "$service" == dishpatch-api ]]; then
   check "seed-demo ends with 0" docker run --rm "${hardened[@]}" "${owner[@]}" "$image" seed-demo
   check "a server certificate of another CA is refused" bash -c '! "$@" >/dev/null' _ \
     docker run --rm "${hardened[@]}" "${owner[@]}" -e DISHPATCH_DB_TLS_CA_FILE=/certs/other-ca.crt "$image" migrate
+fi
+
+if [[ "$service" == *-worker ]]; then
+  start_database
+  start_queues
+  database=(--network "$network" -v "$certs:/certs:ro" -e "DISHPATCH_DB_HOST=$db" -e DISHPATCH_DB_NAME=dishpatch
+    -e DISHPATCH_DB_TLS_CA_FILE=/certs/ca.crt)
+  docker run --rm "${hardened[@]}" "${database[@]}" -e DISHPATCH_DB_OWNER_PASSWORD=smoke-OWNER dishpatch-api:local migrate >/dev/null
+  role=${service#dishpatch-}
+  role=${role%-worker}
+  settings=("${database[@]}" "${queues[@]}" -e "DISHPATCH_DB_PASSWORD=smoke-${role^^}")
 fi
 
 docker run -d --name "$container" "${hardened[@]}" "${settings[@]}" -p 127.0.0.1::8080 -p 127.0.0.1::8081 "$image" >/dev/null
@@ -119,8 +142,12 @@ done
 check "/readyz answers 200" test "$(status "$management/readyz")" = 200
 check "/healthz answers 200" test "$(status "$management/healthz")" = 200
 check "/metrics answers 200" test "$(status "$management/metrics")" = 200
-check "the public port has no /metrics" test "$(status "$http/metrics")" = 404
-check "the public port has no /healthz" test "$(status "$http/healthz")" = 404
+if [[ "$service" == *-worker ]]; then
+  check "a worker has no public port" test "$(status "$http/")" = 000
+else
+  check "the public port has no /metrics" test "$(status "$http/metrics")" = 404
+  check "the public port has no /healthz" test "$(status "$http/healthz")" = 404
+fi
 check "the image's user is 1654" test "$(docker image inspect -f '{{.Config.User}}' "$image")" = 1654
 check "the process runs as UID 1654" test "$(docker top "$container" -eo pid,uid | awk 'NR == 2 { print $2 }')" = 1654
 
@@ -147,7 +174,8 @@ docker stop --time 30 "$container" >/dev/null
 took=$(($(date +%s) - started))
 exit_code=$(docker inspect -f '{{.State.ExitCode}}' "$container")
 check "SIGTERM ends it with 0 (got $exit_code)" test "$exit_code" = 0
-check "it stops at once when idle (${took}s)" test "$took" -lt 5
+# A service with a queue first lets its last receive end, which takes 5 seconds at most.
+check "it stops soon when idle (${took}s)" test "$took" -lt 8
 
 logs=$(docker logs "$container" 2>&1)
 check "every log line is JSON with the service's name" \

@@ -50,7 +50,10 @@ internal static class TelemetryExtensions
                 options.Filter = context => !ManagementPort.IsManagement(context, settings);
                 options.EnrichWithHttpResponse = (activity, response) => RemoveClientText(activity, response.HttpContext);
             })
-            .AddHttpClientInstrumentation()
+            // Only calls made for something: the workers ask SQS for messages all day long, and each
+            // of those calls would be a trace of its own.
+            .AddHttpClientInstrumentation(options =>
+                options.FilterHttpRequestMessage = _ => Activity.Current?.ParentId is not null)
             // It reads OTEL_EXPORTER_OTLP_ENDPOINT, _PROTOCOL and _HEADERS itself.
             .AddOtlpExporter());
     }

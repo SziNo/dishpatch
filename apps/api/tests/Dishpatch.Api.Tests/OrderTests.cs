@@ -11,8 +11,8 @@ public sealed class OrderTests(ApiFixture fixture, DemoDatabase demo) : OrderTes
     [Fact]
     public async Task An_order_goes_from_the_cart_to_paid_with_the_real_provider()
     {
-        await using var provider = await ApiProcess.Serve(
-            new Dictionary<string, string> { ["DISHPATCH_PAYMENT_LATENCY_MS"] = "20" }, Cancel, Repository.PaymentProvider);
+        await using var provider = await ServiceProcess.Serve(
+            Repository.PaymentProvider, new Dictionary<string, string> { ["DISHPATCH_PAYMENT_LATENCY_MS"] = "20" }, Cancel);
         await using var api = await Serve(provider.Http.BaseAddress!.ToString());
         var customer = NewCustomer();
         var second = Open[0].Categories[1].Dishes[0];
@@ -44,9 +44,9 @@ public sealed class OrderTests(ApiFixture fixture, DemoDatabase demo) : OrderTes
         }
 
         Assert.Single((await Fixture.Json("/api/cart", customer, api)).GetProperty("items").EnumerateArray()); // kept for another try
-        Assert.Equal(1, await Metric(api, "dishpatch_payment_duration_seconds_count", "result=\"approved\""));
-        Assert.Equal(1, await Metric(api, "dishpatch_order_status_changes_total", "status=\"paid\""));
-        Assert.Equal(2, await Metric(api, "dishpatch_payment_attempts_total", "result=\"declined\""));
+        Assert.Equal(1, await api.Metric("dishpatch_payment_duration_seconds_count", "result=\"approved\""));
+        Assert.Equal(1, await api.Metric("dishpatch_order_status_changes_total", "status=\"paid\""));
+        Assert.Equal(2, await api.Metric("dishpatch_payment_attempts_total", "result=\"declined\""));
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public sealed class OrderTests(ApiFixture fixture, DemoDatabase demo) : OrderTes
         var message = Assert.Single(await Sql($"SELECT type || ' ' || trace_parent || ' ' || payload FROM dishpatch.outbox_messages WHERE payload->>'orderId' = '{id}'"));
         Assert.StartsWith($"order.paid 00-{TraceId}-", message, StringComparison.Ordinal);
         Assert.Contains($"\"quantity\": 3", message, StringComparison.Ordinal);
-        await WaitFor(() => Task.FromResult(api.Output.Contains($"Order {id} is paid", StringComparison.Ordinal)));
+        await Eventually.True(() => api.Output.Contains($"Order {id} is paid", StringComparison.Ordinal));
         Assert.DoesNotContain("Typed", api.Output + message, StringComparison.Ordinal);
     }
 

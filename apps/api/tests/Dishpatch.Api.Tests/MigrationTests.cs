@@ -26,7 +26,7 @@ public sealed class MigrationTests(DemoDatabase demo)
         var settings = database.Settings("DISHPATCH_DB_OWNER_PASSWORD", "dishpatch_owner");
 
         var results = await Task.WhenAll(
-            ApiProcess.Run("migrate", settings, Cancel), ApiProcess.Run("migrate", settings, Cancel));
+            ServiceProcess.Run(Repository.Api, "migrate", settings, Cancel), ServiceProcess.Run(Repository.Api, "migrate", settings, Cancel));
 
         Assert.All(results, result => Assert.True(result.ExitCode == 0, result.Output));
     }

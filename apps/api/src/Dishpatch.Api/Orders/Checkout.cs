@@ -1,10 +1,9 @@
-using System.Diagnostics;
-using System.Text.Json;
 using Dishpatch.Api.Payments;
 using Dishpatch.Api.Restaurants;
 using Dishpatch.Data;
 using Dishpatch.Data.Model;
-using Dishpatch.Shared.Messages;
+using Dishpatch.Messaging;
+using Dishpatch.Messaging.Messages;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dishpatch.Api.Orders;
@@ -139,13 +138,7 @@ internal sealed class Checkout(
                 .SingleAsync();
             var message = new OrderPaid(
                 order.Id, order.RestaurantId, preparationSeconds, lines.ConvertAll(line => new OrderPaid.Line(line.DishId, line.Quantity)));
-            database.OutboxMessages.Add(new OutboxMessage
-            {
-                Type = OrderPaid.Type,
-                Payload = JsonSerializer.Serialize(message, JsonSerializerOptions.Web),
-                TraceParent = Activity.Current?.Id,
-                CreatedAt = now,
-            });
+            database.AddMessage<ApiOutboxMessage>(OrderPaid.Type, message, now);
             await carts.Remove(order.CustomerId, null, CancellationToken.None);
         }
 
