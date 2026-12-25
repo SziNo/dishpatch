@@ -45,6 +45,7 @@ jobs:
         run: dotnet build Dishpatch.slnx --no-restore --configuration Release
       - name: Format
         run: dotnet format Dishpatch.slnx --no-restore --verify-no-changes
+      # With PostgreSQL in Testcontainers; the setup SQL runs as an administrator that is not a superuser.
       - name: Tests
         run: dotnet test --solution Dishpatch.slnx --no-build --configuration Release
 
@@ -84,6 +85,9 @@ jobs:
         env:
           GIT_COMMIT: ${{ github.sha }}
         run: apps/scripts/smoke-test.sh dishpatch-api:ci dishpatch-api "${GIT_COMMIT::7}"
+      # The local stack with this image: setup SQL, migrate, seed, api, and a second start.
+      - name: Compose check
+        run: docker tag dishpatch-api:ci dishpatch-api:local && apps/scripts/compose-check.sh
 
   lint:
     name: lint
@@ -117,5 +121,7 @@ jobs:
         run: uvx zizmor@1.33.1 --offline .
       - name: shellcheck
         run: shellcheck apps/scripts/*.sh
+      - name: apps/compose.yaml
+        run: docker compose --file apps/compose.yaml config --quiet
       - name: Prettier (Markdown, YAML, JSON)
         run: npx --yes prettier@3.10.3 --check .

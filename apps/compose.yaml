@@ -1,0 +1,97 @@
+# The local stack: docker compose --file apps/compose.yaml up --build --wait
+# It grows with every phase. The passwords here are for this stack only.
+#
+# Order: postgres (healthy) -> db-setup -> migrate -> seed -> api, each step only after the one before
+# has finished with exit code 0.
+
+name: dishpatch
+
+x-database: &database
+  DISHPATCH_DB_HOST: postgres
+  DISHPATCH_DB_NAME: dishpatch
+  DISHPATCH_DB_TLS: Disable # local only: the platform keeps the default, VerifyFull
+
+x-hardened: &hardened
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+
+services:
+  # The one place where PostgreSQL is pinned: the tests and the smoke test read the image from here.
+  postgres:
+    image: postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+    environment:
+      POSTGRES_PASSWORD: postgres-local-only
+    ports:
+      - 127.0.0.1:5432:5432
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./db/local-admin.sql:/docker-entrypoint-initdb.d/local-admin.sql:ro
+    healthcheck:
+      # Over TCP: during its first start the image runs a temporary server on the socket only.
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, dishpatch_admin, -d, dishpatch]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # The roles and the schemas, by an administrator like the one on RDS. Safe to run on every start.
+  db-setup:
+    image: postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: dishpatch_admin
+      PGPASSWORD: admin-local-only
+      PGDATABASE: dishpatch
+      DISHPATCH_DB_OWNER_PASSWORD: owner-local-only
+      DISHPATCH_DB_API_PASSWORD: api-local-only
+      DISHPATCH_DB_KITCHEN_PASSWORD: kitchen-local-only
+      DISHPATCH_DB_DISPATCH_PASSWORD: dispatch-local-only
+    volumes:
+      - ./db/setup.sql:/setup.sql:ro
+    entrypoint: [psql, --quiet, --file=/setup.sql]
+
+  migrate:
+    <<: *hardened
+    image: dishpatch-api:local
+    build: &api-build
+      context: .
+      dockerfile: api/Dockerfile
+    depends_on:
+      db-setup:
+        condition: service_completed_successfully
+    environment:
+      <<: *database
+      DISHPATCH_DB_OWNER_PASSWORD: owner-local-only
+    command: [migrate]
+
+  seed:
+    <<: *hardened
+    image: dishpatch-api:local
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *database
+      DISHPATCH_DB_OWNER_PASSWORD: owner-local-only
+    command: [seed-demo]
+
+  api:
+    <<: *hardened
+    image: dishpatch-api:local
+    build: *api-build
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    environment:
+      <<: *database
+      DISHPATCH_DB_PASSWORD: api-local-only
+    ports:
+      - 127.0.0.1:8080:8080
+      - 127.0.0.1:8081:8081
+
+volumes:
+  postgres-data:
