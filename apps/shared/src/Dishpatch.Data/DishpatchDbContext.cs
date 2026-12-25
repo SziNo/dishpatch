@@ -12,10 +12,6 @@ namespace Dishpatch.Data;
 /// </summary>
 public sealed class DishpatchDbContext(DbContextOptions<DishpatchDbContext> options) : DbContext(options)
 {
-    internal const string ApiSchema = "dishpatch";
-    internal const string KitchenSchema = "kitchen";
-    internal const string DispatchSchema = "dispatch";
-
     public DbSet<Restaurant> Restaurants => Set<Restaurant>();
 
     public DbSet<Dish> Dishes => Set<Dish>();
@@ -26,19 +22,20 @@ public sealed class DishpatchDbContext(DbContextOptions<DishpatchDbContext> opti
 
     public DbSet<CartItem> CartItems => Set<CartItem>();
 
-    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<KitchenTicket> KitchenTickets => Set<KitchenTicket>();
 
     public DbSet<Courier> Couriers => Set<Courier>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<OrderStatus>().HaveConversion<EnumText.Converter<OrderStatus>>().HaveMaxLength(20);
+        configurationBuilder.Properties<TicketStatus>().HaveConversion<EnumText.Converter<TicketStatus>>().HaveMaxLength(20);
         configurationBuilder.Properties<PaymentFailure>().HaveConversion<EnumText.Converter<PaymentFailure>>().HaveMaxLength(20);
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.HasDefaultSchema(ApiSchema);
+        modelBuilder.HasDefaultSchema(DatabaseSchemas.Api);
 
         modelBuilder.Entity<Restaurant>(restaurant =>
         {
@@ -126,35 +123,39 @@ public sealed class DishpatchDbContext(DbContextOptions<DishpatchDbContext> opti
             item.HasOne<Dish>().WithMany().HasForeignKey(i => i.DishId);
         });
 
-        modelBuilder.Entity<OutboxMessage>(message =>
+        MapOutbox<ApiOutboxMessage>(modelBuilder, DatabaseSchemas.Api);
+        MapOutbox<KitchenOutboxMessage>(modelBuilder, DatabaseSchemas.Kitchen);
+        MapOutbox<DispatchOutboxMessage>(modelBuilder, DatabaseSchemas.Dispatch);
+
+        modelBuilder.Entity<KitchenTicket>(ticket =>
         {
-            message.ToTable("outbox_messages");
-            message.Property(m => m.Type).HasMaxLength(100);
-            message.Property(m => m.Payload).HasColumnType("jsonb");
-            message.Property(m => m.TraceParent).HasMaxLength(55);
-            // The relay only looks for what is not published yet, so the index stays small.
-            message.HasIndex(m => m.CreatedAt).HasFilter("published_at IS NULL");
+            ticket.ToTable("tickets", DatabaseSchemas.Kitchen, table =>
+                table.HasCheckConstraint("ck_tickets_status", EnumText.CheckSql<TicketStatus>("status")));
+            ticket.HasKey(t => t.OrderId);
+            ticket.Property(t => t.OrderId).ValueGeneratedNever();
+            ticket.Property(t => t.TraceParent).HasMaxLength(55);
+            // The kitchen only looks for tickets with a next step, so the index stays small.
+            ticket.HasIndex(t => t.NextStepAt).HasFilter("next_step_at IS NOT NULL");
         });
 
-        modelBuilder.Entity<KitchenProcessedMessage>(message =>
-        {
-            message.ToTable("processed_messages", KitchenSchema);
-            message.HasKey(m => m.MessageId).HasName("pk_processed_messages");
-            message.Property(m => m.MessageId).ValueGeneratedNever();
-        });
-        modelBuilder.Entity<DispatchProcessedMessage>(message =>
-        {
-            message.ToTable("processed_messages", DispatchSchema);
-            message.HasKey(m => m.MessageId).HasName("pk_processed_messages");
-            message.Property(m => m.MessageId).ValueGeneratedNever();
-        });
         modelBuilder.Entity<Courier>(courier =>
         {
-            courier.ToTable("couriers", DispatchSchema, table =>
+            courier.ToTable("couriers", DatabaseSchemas.Dispatch, table =>
                 table.HasCheckConstraint("ck_couriers_delivery_seconds", "delivery_seconds > 0"));
             courier.Property(c => c.Name).HasMaxLength(100);
         });
     }
+    private static void MapOutbox<TMessage>(ModelBuilder modelBuilder, string schema)
+        where TMessage : OutboxMessage => modelBuilder.Entity<TMessage>(message =>
+        {
+            message.ToTable("outbox_messages", schema);
+            message.HasKey(m => m.Id).HasName("pk_outbox_messages");
+            message.Property(m => m.Type).HasMaxLength(100);
+            message.Property(m => m.Payload).HasColumnType("jsonb");
+            message.Property(m => m.TraceParent).HasMaxLength(55);
+            // The relay only looks for what is not sent yet, so the index stays small.
+            message.HasIndex(m => m.CreatedAt).HasFilter("published_at IS NULL").HasDatabaseName("ix_outbox_messages_created_at");
+        });
 }
 
 /// <summary>The same options for the services, the migrations and "dotnet ef".</summary>
@@ -168,7 +169,7 @@ public static class DishpatchNpgsql
 
     private static void Configure(NpgsqlDbContextOptionsBuilder npgsql) => npgsql
         .SetPostgresVersion(18, 0)
-        .MigrationsHistoryTable("migrations_history", DishpatchDbContext.ApiSchema);
+        .MigrationsHistoryTable("migrations_history", DatabaseSchemas.Api);
 }
 
 /// <summary>For "dotnet ef migrations add": it needs the model, not a database.</summary>

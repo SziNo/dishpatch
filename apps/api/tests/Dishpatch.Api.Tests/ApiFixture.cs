@@ -17,7 +17,7 @@ public sealed class ApiFixture(DemoDatabase demo) : IAsyncLifetime
 
     internal TestIssuer Issuer { get; private set; } = null!;
 
-    internal ApiProcess Api { get; private set; } = null!;
+    internal ServiceProcess Api { get; private set; } = null!;
 
     internal IContainer Valkey { get; } = CreateValkey();
 
@@ -34,7 +34,7 @@ public sealed class ApiFixture(DemoDatabase demo) : IAsyncLifetime
     {
         await Valkey.StartAsync(Cancel);
         Issuer = await TestIssuer.Start(Cancel);
-        Api = await ApiProcess.Serve(Settings, Cancel);
+        Api = await ServiceProcess.Serve(Repository.Api, Settings, Cancel);
     }
 
     public async ValueTask DisposeAsync()
@@ -54,7 +54,7 @@ public sealed class ApiFixture(DemoDatabase demo) : IAsyncLifetime
     internal string DemoToken(string userName, params string[] groups) => Issuer.Token(DemoData.SubjectOf(userName), groups);
 
     internal async Task<HttpResponseMessage> Send(
-        string method, string path, string? token, object? body = null, ApiProcess? api = null)
+        string method, string path, string? token, object? body = null, ServiceProcess? api = null)
     {
         using var request = new HttpRequestMessage(new HttpMethod(method), path);
         if (token is not null)
@@ -70,7 +70,7 @@ public sealed class ApiFixture(DemoDatabase demo) : IAsyncLifetime
         return await (api ?? Api).Http.SendAsync(request, Cancel);
     }
 
-    internal async Task<JsonElement> Json(string path, string? token = null, ApiProcess? api = null)
+    internal async Task<JsonElement> Json(string path, string? token = null, ServiceProcess? api = null)
     {
         using var response = await Send("GET", path, token, api: api);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);

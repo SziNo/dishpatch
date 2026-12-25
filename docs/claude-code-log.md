@@ -78,3 +78,11 @@ wrong.
   options class.
 - **A small difference from the brief:** the order is stored as `placed` before the payment, not only after it. The reason is in
   the notes.
+
+## A5a: the outbox, the queues, the kitchen
+
+- **Done alone:** the whole phase.
+- **Changed from the plan:** the tables `processed_messages` of A2 were not needed and are gone.
+- **Went wrong, and found by a test:** a stopping worker took messages with it; the timeline trusted the clocks.
+- **Went wrong in the tests:** two of three mistakes made on purpose were not caught at first; free ports were given out twice.
+- **Unsure:** whether the real SQS also loses a cut-off receive for 30 seconds. It is on the list for the platform.

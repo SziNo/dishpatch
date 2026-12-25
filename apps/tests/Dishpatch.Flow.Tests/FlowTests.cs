@@ -1,0 +1,195 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+
+namespace Dishpatch.Flow.Tests;
+
+/// <summary>All the services together, as programs of their own.</summary>
+public sealed class FlowTests(DemoDatabase demo) : IAsyncLifetime
+{
+    private const string TraceId = "0af7651916cd43dd8448eb211c80319c";
+
+    private readonly TestQueues _queues = new();
+    private readonly List<IAsyncDisposable> _running = [];
+    private TestIssuer _issuer = null!;
+    private FakePayments _payments = null!;
+    private ServiceProcess _api = null!;
+
+    private static CancellationToken Cancel => TestContext.Current.CancellationToken;
+
+    public async ValueTask InitializeAsync()
+    {
+        await _queues.InitializeAsync();
+        _issuer = await TestIssuer.Start(Cancel);
+        _payments = await FakePayments.Start(Cancel);
+        _api = await Api();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        foreach (var service in _running)
+        {
+            await service.DisposeAsync();
+        }
+
+        await _payments.DisposeAsync();
+        await _issuer.DisposeAsync();
+        await _queues.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task An_order_goes_through_the_kitchen_in_one_trace()
+    {
+        var kitchen = await Kitchen();
+        var (customer, order) = await Order();
+
+        await Reaches(customer, order, "Ready");
+
+        Assert.Equal(["Placed", "Paid", "Accepted", "Preparing", "Ready"], await Timeline(customer, order));
+        Assert.Equal(1, await _api.Metric("dishpatch_order_time_to_status_seconds_count", "status=\"accepted\""));
+        foreach (var service in new[] { _api, kitchen })
+        {
+            var lines = service.Output.Split('\n').Where(line => line.Contains($"{order}", StringComparison.Ordinal)).ToList();
+            Assert.NotEmpty(lines);
+            Assert.All(lines, line => Assert.Contains($"\"trace_id\":\"{TraceId}\"", line, StringComparison.Ordinal));
+        }
+
+        Assert.DoesNotContain("Typed", _api.Output + kitchen.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Orders_go_on_when_sqs_was_away()
+    {
+        await Kitchen();
+        await _queues.Pause();
+        var (customer, order) = await Order();
+        Assert.Equal(["Placed", "Paid"], await Timeline(customer, order));
+        await Eventually.True(async () => await _api.Metric("dishpatch_outbox_messages") >= 1, seconds: 30);
+        using (var ready = await _api.Management.GetAsync("/readyz", Cancel))
+        {
+            Assert.Equal(HttpStatusCode.OK, ready.StatusCode);
+        }
+
+        await _queues.Unpause();
+
+        await Reaches(customer, order, "Ready", seconds: 45);
+        await Eventually.True(async () => await _api.Metric("dishpatch_outbox_messages") == 0);
+    }
+
+    [Fact]
+    public async Task Steps_that_come_twice_or_in_the_wrong_order_do_no_harm()
+    {
+        var (customer, order) = await Order();
+        var paid = DateTimeOffset.UtcNow;
+        // The clock of the worker that says "preparing" is an hour behind.
+        foreach (var (status, second) in new[] { ("ready", 3), ("accepted", 1), ("ready", 3), ("preparing", -3600), ("accepted", 1) })
+        {
+            await _queues.Send("status", "order.status", new { orderId = order, status, occurredAt = paid.AddSeconds(second) });
+        }
+
+        await Eventually.True(async () => (await Timeline(customer, order)).Count == 5);
+        await Eventually.True(async () => await _queues.Depth("status") == 0);
+
+        Assert.Equal(["Placed", "Paid", "Accepted", "Preparing", "Ready"], await Timeline(customer, order));
+        Assert.Equal("Ready", (await Get(customer, $"/api/orders/{order}")).GetProperty("status").GetString());
+        Assert.Equal(1, await _api.Metric("dishpatch_order_status_changes_total", "status=\"ready\""));
+    }
+
+    [Fact]
+    public async Task A_worker_cannot_say_that_an_order_is_paid()
+    {
+        var before = await _queues.Depth("status-dlq");
+        await _queues.Send("status", "order.status", new { orderId = Guid.NewGuid(), status = "paid", occurredAt = DateTimeOffset.UtcNow });
+        await _queues.Send("status", "order.status", new { orderId = Guid.NewGuid(), status = "ready", occurredAt = DateTimeOffset.UtcNow });
+
+        await Eventually.True(async () => await _queues.Depth("status-dlq") == before + 2, seconds: 30);
+    }
+
+    [Fact]
+    public async Task An_abandoned_order_ends_as_not_paid()
+    {
+        var customer = _issuer.Token(Guid.NewGuid().ToString());
+        var user = (await Get(customer, "/api/me")).GetProperty("id").GetGuid();
+        var (old, young) = (Guid.NewGuid(), Guid.NewGuid());
+        foreach (var (id, minutes) in new[] { (old, 6), (young, 4) })
+        {
+            await demo.Database.Query(
+                "dishpatch_api",
+                $"""
+                INSERT INTO dishpatch.orders (id, checkout_id, customer_id, restaurant_id, status, total_cents, delivery_address, created_at, updated_at)
+                SELECT '{id}', '{id}', '{user}', (SELECT id FROM dishpatch.restaurants LIMIT 1), 'placed', 100, 'x',
+                    now() - interval '{minutes} minutes', now() - interval '{minutes} minutes'
+                RETURNING id
+                """,
+                Cancel);
+        }
+
+        await Api(); // the clean-up runs at the start, and then every minute
+
+        await Eventually.True(async () => (await Get(customer, $"/api/orders/{old}")).GetProperty("status").GetString() == "PaymentFailed");
+        Assert.Equal("Placed", (await Get(customer, $"/api/orders/{young}")).GetProperty("status").GetString());
+    }
+
+    private async Task<(string Customer, Guid Order)> Order()
+    {
+        var customer = _issuer.Token(Guid.NewGuid().ToString());
+        var restaurant = (await Get(null, "/api/restaurants")).EnumerateArray().First(r => r.GetProperty("open").GetBoolean()).GetProperty("id").GetGuid();
+        var dish = (await Get(null, $"/api/restaurants/{restaurant}/menu")).GetProperty("categories")[0].GetProperty("dishes")[0].GetProperty("id").GetGuid();
+        var cart = await Send(customer, HttpMethod.Put, $"/api/cart/items/{dish}", new { quantity = 1 });
+        var order = await Send(customer, HttpMethod.Post, "/api/orders", new
+        {
+            checkoutId = Guid.NewGuid(),
+            expectedTotalCents = cart.GetProperty("totalCents").GetInt32(),
+            deliveryAddress = "Typed Street 1",
+            note = "Typed note",
+            card = "Valid",
+        });
+        return (customer, order.GetProperty("id").GetGuid());
+    }
+
+    private Task Reaches(string customer, Guid order, string status, int seconds = 20) => Eventually.True(
+        async () => (await Get(customer, $"/api/orders/{order}")).GetProperty("status").GetString() == status, seconds, () => _api.Output);
+
+    private async Task<List<string?>> Timeline(string customer, Guid order) =>
+        [.. (await Get(customer, $"/api/orders/{order}")).GetProperty("timeline").EnumerateArray().Select(step => step.GetProperty("status").GetString())];
+
+    private Task<JsonElement> Get(string? token, string path) => Send(token, HttpMethod.Get, path, null);
+
+    private async Task<JsonElement> Send(string? token, HttpMethod method, string path, object? body)
+    {
+        using var client = new HttpClient(new SocketsHttpHandler { ActivityHeadersPropagator = null }) { BaseAddress = _api.Http.BaseAddress };
+        using var request = new HttpRequestMessage(method, path) { Content = body is null ? null : JsonContent.Create(body) };
+        request.Headers.Add("traceparent", $"00-{TraceId}-00f067aa0ba902b7-01");
+        request.Headers.Authorization = token is null ? null : new AuthenticationHeaderValue("Bearer", token);
+        using var response = await client.SendAsync(request, Cancel);
+        Assert.True(response.IsSuccessStatusCode, $"{path}: {response.StatusCode}\n{_api.Output}");
+        return await response.Content.ReadFromJsonAsync<JsonElement>(Cancel);
+    }
+
+    private Task<ServiceProcess> Api()
+    {
+        var settings = TestIssuer.Settings(_issuer.Url, demo.Database.Settings("DISHPATCH_DB_PASSWORD", "dishpatch_api"));
+        settings["DISHPATCH_PAYMENT_URL"] = _payments.Url;
+        return Start(Repository.Api, settings, "kitchen", "status");
+    }
+
+    private Task<ServiceProcess> Kitchen()
+    {
+        var settings = demo.Database.Settings("DISHPATCH_DB_PASSWORD", "dishpatch_kitchen");
+        settings["DISHPATCH_SIMULATION_SPEED"] = "100";
+        return Start(Repository.KitchenWorker, settings, "kitchen", "dispatch", "status");
+    }
+
+    private async Task<ServiceProcess> Start(string program, Dictionary<string, string> settings, params string[] queueNames)
+    {
+        foreach (var (name, value) in _queues.Settings(queueNames))
+        {
+            settings[name] = value;
+        }
+
+        var service = await ServiceProcess.Serve(program, settings, Cancel);
+        _running.Add(service);
+        return service;
+    }
+}

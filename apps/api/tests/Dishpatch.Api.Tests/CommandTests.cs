@@ -11,8 +11,8 @@ public sealed class CommandTests(DemoDatabase demo)
     [Fact]
     public async Task Migrate_and_seed_have_nothing_to_do_the_second_time()
     {
-        var migrate = await ApiProcess.Run("migrate", demo.OwnerSettings, Cancel);
-        var seed = await ApiProcess.Run("seed-demo", demo.OwnerSettings, Cancel);
+        var migrate = await ServiceProcess.Run(Repository.Api, "migrate", demo.OwnerSettings, Cancel);
+        var seed = await ServiceProcess.Run(Repository.Api, "seed-demo", demo.OwnerSettings, Cancel);
 
         Assert.Equal(0, migrate.ExitCode);
         Assert.Contains("\"applied\":0", migrate.Output, StringComparison.Ordinal);
@@ -23,7 +23,7 @@ public sealed class CommandTests(DemoDatabase demo)
     [Fact]
     public async Task An_unknown_command_is_refused()
     {
-        var result = await ApiProcess.Run("migrat", demo.OwnerSettings, Cancel);
+        var result = await ServiceProcess.Run(Repository.Api, "migrat", demo.OwnerSettings, Cancel);
 
         Assert.Equal(2, result.ExitCode);
         Assert.Contains("No such command", result.Output, StringComparison.Ordinal);
@@ -36,11 +36,12 @@ public sealed class CommandTests(DemoDatabase demo)
     [InlineData("--", "DISHPATCH_AUTH_AUDIENCE is not set")]
     [InlineData("--", "DISHPATCH_CACHE_HOST is not set")]
     [InlineData("--", "DISHPATCH_PAYMENT_URL must be set")]
+    [InlineData("--", "DISHPATCH_QUEUE_KITCHEN_URL must be set")]
     public async Task A_missing_setting_is_named(string command, string message)
     {
         var settings = demo.Database.Settings("UNUSED", "dishpatch_api");
 
-        var result = await ApiProcess.Run(command, settings, Cancel);
+        var result = await ServiceProcess.Run(Repository.Api, command, settings, Cancel);
 
         Assert.Equal(1, result.ExitCode);
         Assert.Contains(message, result.Output, StringComparison.Ordinal);
@@ -52,7 +53,7 @@ public sealed class CommandTests(DemoDatabase demo)
         var settings = demo.OwnerSettings;
         settings["DISHPATCH_DB_OWNER_PASSWORD"] = "a-wrong-password";
 
-        var result = await ApiProcess.Run("migrate", settings, Cancel);
+        var result = await ServiceProcess.Run(Repository.Api, "migrate", settings, Cancel);
 
         Assert.Equal(1, result.ExitCode);
         Assert.Contains("28P01", result.Output, StringComparison.Ordinal);
@@ -90,7 +91,8 @@ public sealed class CommandTests(DemoDatabase demo)
     {
         await using var database = await TestDatabase.Start(Cancel);
         Assert.Equal(0, (await database.RunSetup(Cancel)).ExitCode);
-        await using var api = await ApiProcess.Serve(
+        await using var api = await ServiceProcess.Serve(
+            Repository.Api,
             TestIssuer.Settings("http://localhost:1", database.Settings("DISHPATCH_DB_PASSWORD", "dishpatch_api")), Cancel);
         Assert.Equal(HttpStatusCode.OK, await Status("/readyz"));
 

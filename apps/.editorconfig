@@ -26,7 +26,7 @@ dotnet_diagnostic.CA1873.severity = none
 # A log line may have fields that its short message does not repeat (the request log).
 dotnet_diagnostic.SYSLIB1015.severity = none
 
-[**/tests/**.cs]
+[{tests/**.cs,**/tests/**.cs}]
 # Test names read like sentences, with underscores.
 dotnet_diagnostic.CA1707.severity = none
 # An array in a test runs once and belongs where it is read.

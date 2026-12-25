@@ -1,13 +1,17 @@
 using System.Text.RegularExpressions;
 
-namespace Dishpatch.Api.Tests;
+namespace Dishpatch.Testing;
 
 /// <summary>Files of apps/ that the tests share with the local stack.</summary>
-internal static class Repository
+public static class Repository
 {
     public static string Apps { get; } = FindApps();
 
-    /// <summary>The program of the payment provider. The project only makes sure that it is built.</summary>
+    // The programs. The project reference only makes sure that they are built.
+    public static string Api { get; } = Program("api", "Dishpatch.Api");
+
+    public static string KitchenWorker { get; } = Program("kitchen-worker", "Dishpatch.KitchenWorker");
+
     public static string PaymentProvider { get; } = Program("payment-provider", "Dishpatch.PaymentProvider");
 
     /// <summary>The image of a service in compose.yaml: the one place where it is pinned.</summary>

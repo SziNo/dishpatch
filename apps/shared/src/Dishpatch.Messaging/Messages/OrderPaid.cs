@@ -1,7 +1,7 @@
-namespace Dishpatch.Shared.Messages;
+namespace Dishpatch.Messaging.Messages;
 
 /// <summary>
-/// For the kitchen: a paid order. The kitchen has its own tables only, so everything it needs is
+/// api to the kitchen: a paid order. The kitchen has its own tables only, so everything it needs is
 /// here. No address and no note: nothing a customer typed travels in a message.
 /// </summary>
 public sealed record OrderPaid(Guid OrderId, Guid RestaurantId, int PreparationSeconds, IReadOnlyList<OrderPaid.Line> Lines)

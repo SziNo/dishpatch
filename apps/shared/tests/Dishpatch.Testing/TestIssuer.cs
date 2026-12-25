@@ -7,13 +7,13 @@ using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
-namespace Dishpatch.Api.Tests;
+namespace Dishpatch.Testing;
 
 /// <summary>
 /// A small OpenID Connect provider that signs any token a test asks for: the wrong ones above all,
 /// which a real provider never gives out. The API reads its keys over HTTP, like from a real one.
 /// </summary>
-internal sealed class TestIssuer : IAsyncDisposable
+public sealed class TestIssuer : IAsyncDisposable
 {
     private readonly WebApplication _app;
     private readonly RSA _rsa = RSA.Create(2048);
@@ -62,6 +62,8 @@ internal sealed class TestIssuer : IAsyncDisposable
         ["DISHPATCH_CACHE_PORT"] = "1",
         ["DISHPATCH_CACHE_TLS"] = "Disable",
         ["DISHPATCH_PAYMENT_URL"] = "http://127.0.0.1:1",
+        ["DISHPATCH_QUEUE_KITCHEN_URL"] = "http://127.0.0.1:1/000000000000/dishpatch-kitchen",
+        ["DISHPATCH_QUEUE_STATUS_URL"] = "http://127.0.0.1:1/000000000000/dishpatch-status",
     };
 
     /// <summary>A good token, unless the test changes something.</summary>

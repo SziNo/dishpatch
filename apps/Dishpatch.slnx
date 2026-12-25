@@ -1,7 +1,9 @@
 <Solution>
   <Folder Name="/shared/">
     <Project Path="shared/src/Dishpatch.Data/Dishpatch.Data.csproj" />
+    <Project Path="shared/src/Dishpatch.Messaging/Dishpatch.Messaging.csproj" />
     <Project Path="shared/src/Dishpatch.Shared/Dishpatch.Shared.csproj" />
+    <Project Path="shared/tests/Dishpatch.Testing/Dishpatch.Testing.csproj" />
     <Project Path="shared/tests/Dishpatch.Shared.Tests/Dishpatch.Shared.Tests.csproj" />
   </Folder>
   <Folder Name="/api/">
@@ -11,5 +13,12 @@
   <Folder Name="/payment-provider/">
     <Project Path="payment-provider/src/Dishpatch.PaymentProvider/Dishpatch.PaymentProvider.csproj" />
     <Project Path="payment-provider/tests/Dishpatch.PaymentProvider.Tests/Dishpatch.PaymentProvider.Tests.csproj" />
+  </Folder>
+  <Folder Name="/kitchen-worker/">
+    <Project Path="kitchen-worker/src/Dishpatch.KitchenWorker/Dishpatch.KitchenWorker.csproj" />
+    <Project Path="kitchen-worker/tests/Dishpatch.KitchenWorker.Tests/Dishpatch.KitchenWorker.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Dishpatch.Flow.Tests/Dishpatch.Flow.Tests.csproj" />
   </Folder>
 </Solution>

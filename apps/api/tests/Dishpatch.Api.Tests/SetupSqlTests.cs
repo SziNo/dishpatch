@@ -38,8 +38,8 @@ public sealed class SetupSqlTests
 
         // Something to lose.
         var settings = database.Settings("DISHPATCH_DB_OWNER_PASSWORD", "dishpatch_owner");
-        Assert.Equal(0, (await ApiProcess.Run("migrate", settings, Cancel)).ExitCode);
-        Assert.Equal(0, (await ApiProcess.Run("seed-demo", settings, Cancel)).ExitCode);
+        Assert.Equal(0, (await ServiceProcess.Run(Repository.Api, "migrate", settings, Cancel)).ExitCode);
+        Assert.Equal(0, (await ServiceProcess.Run(Repository.Api, "seed-demo", settings, Cancel)).ExitCode);
 
         // The password change, twice in a row too.
         await AssertRuns(database, "second");

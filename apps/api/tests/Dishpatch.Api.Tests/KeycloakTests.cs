@@ -45,7 +45,8 @@ public sealed partial class KeycloakTests(DemoDatabase demo)
             .Build();
         await keycloak.StartAsync(Cancel);
         var issuer = $"http://{keycloak.Hostname}:{keycloak.GetMappedPublicPort(8080)}/realms/dishpatch";
-        await using var api = await ApiProcess.Serve(
+        await using var api = await ServiceProcess.Serve(
+            Repository.Api,
             TestIssuer.Settings(issuer, demo.Database.Settings("DISHPATCH_DB_PASSWORD", "dishpatch_api")), Cancel);
 
         // The rows of seed-demo, not new ones: the realm's user ids are the subjects.

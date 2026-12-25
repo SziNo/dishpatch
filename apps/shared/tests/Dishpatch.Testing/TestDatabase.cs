@@ -3,7 +3,7 @@ using DotNet.Testcontainers.Containers;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
-namespace Dishpatch.Api.Tests;
+namespace Dishpatch.Testing;
 
 /// <summary>
 /// PostgreSQL in a container, set up like the platform's: db/setup.sql is run by an administrator

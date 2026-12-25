@@ -22,8 +22,9 @@ namespace Dishpatch.Shared;
 public static class DishpatchDefaults
 {
     /// <summary>Reads and checks the settings, and sets up logs, telemetry, ports and errors.</summary>
+    /// <param name="isWorker">A worker has the management port only.</param>
     /// <exception cref="SettingsException">A setting is wrong.</exception>
-    public static ServiceSettings AddDishpatchDefaults(this WebApplicationBuilder builder, string serviceName)
+    public static ServiceSettings AddDishpatchDefaults(this WebApplicationBuilder builder, string serviceName, bool isWorker = false)
     {
         // Settings come from the environment only: no appsettings.json that could hide a value.
         foreach (var file in builder.Configuration.Sources.OfType<JsonConfigurationSource>().ToArray())
@@ -43,13 +44,19 @@ public static class DishpatchDefaults
             .AddFilter("Microsoft.AspNetCore", frameworkLevel)
             .AddFilter("Microsoft.EntityFrameworkCore", frameworkLevel)
             .AddFilter("Npgsql", frameworkLevel)
+            .AddFilter("Amazon", frameworkLevel)
+            .AddFilter("AWSSDK", frameworkLevel)
             .AddFilter("Polly", frameworkLevel) // a failed try is a warning; the good ones are not worth a line
             .AddFilter("System.Net.Http", frameworkLevel);
 
         builder.WebHost.ConfigureKestrel(kestrel =>
         {
             kestrel.AddServerHeader = false;
-            kestrel.ListenAnyIP(settings.HttpPort);
+            if (!isWorker)
+            {
+                kestrel.ListenAnyIP(settings.HttpPort);
+            }
+
             kestrel.ListenAnyIP(settings.ManagementPort);
         });
 

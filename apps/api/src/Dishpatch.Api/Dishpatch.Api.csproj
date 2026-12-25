@@ -11,6 +11,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../../shared/src/Dishpatch.Data/Dishpatch.Data.csproj" />
+    <ProjectReference Include="../../../shared/src/Dishpatch.Messaging/Dishpatch.Messaging.csproj" />
     <ProjectReference Include="../../../shared/src/Dishpatch.Shared/Dishpatch.Shared.csproj" />
   </ItemGroup>
   <ItemGroup>

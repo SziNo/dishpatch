@@ -18,6 +18,7 @@ ENV CI=true NuGetAudit=false DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 NUGET
 COPY global.json nuget.config Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY shared/src/Dishpatch.Shared/*.csproj shared/src/Dishpatch.Shared/packages.lock.json shared/src/Dishpatch.Shared/
 COPY shared/src/Dishpatch.Data/*.csproj shared/src/Dishpatch.Data/packages.lock.json shared/src/Dishpatch.Data/
+COPY shared/src/Dishpatch.Messaging/*.csproj shared/src/Dishpatch.Messaging/packages.lock.json shared/src/Dishpatch.Messaging/
 COPY api/src/Dishpatch.Api/*.csproj api/src/Dishpatch.Api/packages.lock.json api/src/Dishpatch.Api/
 RUN --mount=type=bind,from=nuget-cache,target=/nuget-cache \
     dotnet restore api/src/Dishpatch.Api

@@ -12,7 +12,7 @@ namespace Dishpatch.Api.Tests;
 public sealed class SignInTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     private readonly TestIssuer _issuer = fixture.Issuer;
-    private readonly ApiProcess _api = fixture.Api;
+    private readonly ServiceProcess _api = fixture.Api;
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
@@ -107,7 +107,7 @@ public sealed class SignInTests(ApiFixture fixture) : IClassFixture<ApiFixture>
         settings["DISHPATCH_AUTH_AUDIENCE"] = "example-client-id";
         settings["DISHPATCH_AUTH_AUDIENCE_CLAIM"] = "client_id";
         settings["DISHPATCH_AUTH_GROUPS_CLAIM"] = "cognito:groups";
-        await using var api = await ApiProcess.Serve(settings, Cancel);
+        await using var api = await ServiceProcess.Serve(Repository.Api, settings, Cancel);
         var access = _issuer.Token("cognito-user", change: t =>
         {
             t.Claims.Clear();
@@ -232,7 +232,7 @@ public sealed class SignInTests(ApiFixture fixture) : IClassFixture<ApiFixture>
     {
         var settings = fixture.Settings;
         settings["DISHPATCH_AUTH_METADATA_URL"] = "http://127.0.0.1:1/nothing-listens-here";
-        await using var api = await ApiProcess.Serve(settings, Cancel);
+        await using var api = await ServiceProcess.Serve(Repository.Api, settings, Cancel);
 
         using var signedIn = await Send("GET", "/api/me", _issuer.Token("someone"), api: api);
         using var open = await Send("GET", "/api/version", null, api: api);
@@ -247,7 +247,7 @@ public sealed class SignInTests(ApiFixture fixture) : IClassFixture<ApiFixture>
     private string DemoToken(string userName, params string[] groups) => fixture.DemoToken(userName, groups);
 
     private Task<HttpResponseMessage> Send(
-        string method, string path, string? token, object? body = null, ApiProcess? api = null) =>
+        string method, string path, string? token, object? body = null, ServiceProcess? api = null) =>
         fixture.Send(method, path, token, body, api);
 
     private Task<JsonElement> Json(string path, string token) => fixture.Json(path, token);

@@ -20,7 +20,7 @@ public sealed class PaymentFailureTests(ApiFixture fixture, DemoDatabase demo) :
 
         Assert.Equal(HttpStatusCode.Created, status);
         Assert.Equal(3, payments.Calls.Count);
-        Assert.Equal(2, await Metric(api, "dishpatch_payment_attempts_total", "result=\"error\""));
+        Assert.Equal(2, await api.Metric("dishpatch_payment_attempts_total", "result=\"error\""));
     }
 
     [Fact]
@@ -39,7 +39,7 @@ public sealed class PaymentFailureTests(ApiFixture fixture, DemoDatabase demo) :
         Assert.InRange(Stopwatch.GetElapsedTime(start).TotalSeconds, 0.9, 4);
         Assert.Equal((HttpStatusCode.GatewayTimeout, "payment_timeout"), (status, Code(problem)));
         Assert.Equal(3, payments.Calls.Count);
-        Assert.Equal(3, await Metric(api, "dishpatch_payment_attempts_total", "result=\"timeout\""));
+        Assert.Equal(3, await api.Metric("dishpatch_payment_attempts_total", "result=\"timeout\""));
         var order = await Fixture.Json($"/api/orders/{problem.GetProperty("orderId").GetGuid()}", customer, api);
         Assert.Equal(("PaymentFailed", "Timeout"), (order.GetProperty("status").GetString(), order.GetProperty("paymentFailure").GetString()));
 
@@ -56,7 +56,7 @@ public sealed class PaymentFailureTests(ApiFixture fixture, DemoDatabase demo) :
         await using var api = await Serve(payments.Url, ("DISHPATCH_PAYMENT_BREAK_SECONDS", "2"));
         var customer = NewCustomer();
         await Put(customer, Soup.Id, 1, api);
-        Assert.Equal(0, await Metric(api, "dishpatch_payment_circuit", ""));
+        Assert.Equal(0, await api.Metric("dishpatch_payment_circuit"));
         for (var number = 0; number < 5; number++)
         {
             var (status, problem) = await Checkout(customer, Input(Soup.PriceCents), api);
@@ -64,12 +64,12 @@ public sealed class PaymentFailureTests(ApiFixture fixture, DemoDatabase demo) :
         }
 
         Assert.Equal(10, payments.Calls.Count); // and not 15: the circuit is open
-        Assert.Equal(2, await Metric(api, "dishpatch_payment_circuit", ""));
+        Assert.Equal(2, await api.Metric("dishpatch_payment_circuit"));
 
         payments.Behaviour = (_, context) => FakePayments.Approve(context);
         await Task.Delay(2100, Cancel);
         Assert.Equal(HttpStatusCode.Created, (await Checkout(customer, Input(Soup.PriceCents), api)).Status);
-        Assert.Equal(0, await Metric(api, "dishpatch_payment_circuit", ""));
+        Assert.Equal(0, await api.Metric("dishpatch_payment_circuit"));
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public sealed class PaymentFailureTests(ApiFixture fixture, DemoDatabase demo) :
         {
             await Put(customer, Soup.Id, 1, dying);
             var lost = Checkout(customer, input, dying);
-            await WaitFor(() => Task.FromResult(!payments.Calls.IsEmpty));
+            await Eventually.True(() => !payments.Calls.IsEmpty);
             await dying.DisposeAsync(); // a kill, not a shutdown
             await Assert.ThrowsAsync<HttpRequestException>(() => lost);
         }
@@ -129,12 +129,12 @@ public sealed class PaymentFailureTests(ApiFixture fixture, DemoDatabase demo) :
         using var leaving = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
 
         var request = client.PostAsJsonAsync("/api/orders", Input(Soup.PriceCents), leaving.Token);
-        await WaitFor(() => Task.FromResult(!payments.Calls.IsEmpty));
+        await Eventually.True(() => !payments.Calls.IsEmpty);
         await leaving.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
         answer.SetResult();
 
-        await WaitFor(async () => (await Fixture.Json("/api/orders", customer, api)).GetProperty("items")[0].GetProperty("status").GetString() == "Paid");
+        await Eventually.True(async () => (await Fixture.Json("/api/orders", customer, api)).GetProperty("items")[0].GetProperty("status").GetString() == "Paid");
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public sealed class PaymentFailureTests(ApiFixture fixture, DemoDatabase demo) :
         await Task.WhenAll(customers.Select(customer => Put(customer, Soup.Id, 1, api)));
 
         var checkouts = customers.ConvertAll(customer => Checkout(customer, Input(Soup.PriceCents), api));
-        await WaitFor(() => Task.FromResult(payments.Calls.Count == 8));
+        await Eventually.True(() => payments.Calls.Count == 8);
         using var ready = await api.Management.GetAsync("/readyz", Cancel);
         Assert.Equal(HttpStatusCode.OK, ready.StatusCode);
         Assert.Equal(8, (await Task.WhenAll(customers.Select(customer => Fixture.Json("/api/cart", customer, api)))).Length);

@@ -136,7 +136,8 @@ internal static class OrderEndpoints
             order.CreatedAt,
             [.. order.Lines.OrderBy(line => line.DishName, StringComparer.Ordinal)
                 .Select(line => new OrderedDish(line.DishId, line.DishName, line.UnitPriceCents, line.Quantity))],
-            [.. order.Events.OrderBy(step => step.OccurredAt).ThenBy(step => step.Status)
+            // By status, not by time: the times come from the clocks of several machines.
+            [.. order.Events.OrderBy(step => step.Status)
                 .Select(step => new TimelineStep(step.Status, step.OccurredAt))]);
     }
 

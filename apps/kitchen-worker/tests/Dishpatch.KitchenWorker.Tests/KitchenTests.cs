@@ -1,0 +1,174 @@
+using System.Collections.Concurrent;
+using System.Net;
+
+namespace Dishpatch.KitchenWorker.Tests;
+
+/// <summary>The real program, with PostgreSQL and the SQS emulator. The simulation runs 100 times faster.</summary>
+public sealed class KitchenTests(DemoDatabase demo) : IAsyncLifetime
+{
+    private readonly TestQueues _queues = new();
+    private readonly ConcurrentBag<ServiceProcess> _workers = [];
+    private const string TraceId = "4bf92f3577b34da6a3ce929d0e0e4736";
+
+    private static CancellationToken Cancel => TestContext.Current.CancellationToken;
+
+    public ValueTask InitializeAsync() => _queues.InitializeAsync();
+
+    public async ValueTask DisposeAsync()
+    {
+        foreach (var worker in _workers)
+        {
+            await worker.DisposeAsync();
+        }
+
+        await _queues.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task A_paid_order_is_cooked_once_and_stays_in_its_trace()
+    {
+        var worker = await Serve();
+        var order = Guid.NewGuid();
+
+        for (var copy = 0; copy < 3; copy++)
+        {
+            await _queues.Send("kitchen", "order.paid", Paid(order), $"00-{TraceId}-00f067aa0ba902b7-01");
+        }
+
+        var steps = await _queues.Receive("status", Of(order), 3);
+        var ready = Assert.Single(await _queues.Receive("dispatch", Of(order), 1));
+        Assert.Equal(
+            ["accepted", "preparing", "ready"],
+            steps.Select(step => step.Body.GetProperty("status").GetString()).Order());
+        Assert.All(steps.Append(ready), message => Assert.StartsWith($"00-{TraceId}-", message.TraceParent, StringComparison.Ordinal));
+        Assert.Equal("order.ready", ready.Type);
+        await Eventually.True(async () => await worker.Metric("dishpatch_messages_processed_total", "result=\"ok\"") == 3);
+        Assert.Equal(["ready", "4"], [
+            .. await Sql($"SELECT status FROM kitchen.tickets WHERE order_id = '{order}'"),
+            .. await Sql($"SELECT count(*) FROM kitchen.outbox_messages WHERE payload->>'orderId' = '{order}'")]);
+        Assert.Contains($"\"trace_id\":\"{TraceId}\"", worker.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Three_workers_never_do_a_step_twice()
+    {
+        await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => Serve(speed: 1000)));
+        var orders = Enumerable.Range(0, 60).Select(_ => Guid.NewGuid()).ToHashSet();
+        await Task.WhenAll(orders.Select(order => _queues.Send("kitchen", "order.paid", Paid(order))));
+
+        var list = string.Join(',', orders.Select(order => $"'{order}'"));
+        await Eventually.True(async () => (await Sql($"SELECT count(*) FROM kitchen.tickets WHERE status = 'ready' AND order_id IN ({list})"))[0] == "60");
+        Assert.Equal(["240"], await Sql($"SELECT count(*) FROM kitchen.outbox_messages WHERE payload->>'orderId' IN ({list})"));
+    }
+
+    [Fact]
+    public async Task Two_workers_share_the_work_and_one_may_die()
+    {
+        await _queues.HideFor("kitchen", 3);
+        var first = await Serve(speed: 20);
+        var second = await Serve(speed: 20);
+        var orders = Enumerable.Range(0, 25).Select(_ => Guid.NewGuid()).ToHashSet();
+        await Task.WhenAll(orders.Select(order => _queues.Send("kitchen", "order.paid", Paid(order))));
+        await Eventually.True(async () => await Count("status = 'preparing'") > 0);
+
+        await first.DisposeAsync(); // a kill, not a shutdown
+
+        // A message in the hand of the dead worker comes back after 3 seconds.
+        await Eventually.True(async () => await Count("status = 'ready'") == orders.Count, seconds: 30, () => second.Output);
+        Assert.Equal([$"{orders.Count * 4}"], await Sql(
+            $"SELECT count(*) FROM kitchen.outbox_messages WHERE payload->>'orderId' IN ({List()})"));
+
+        string List() => string.Join(',', orders.Select(order => $"'{order}'"));
+        async Task<int> Count(string condition) =>
+            int.Parse(Assert.Single(await Sql($"SELECT count(*) FROM kitchen.tickets WHERE {condition} AND order_id IN ({List()})")), null);
+    }
+
+    [Fact]
+    public async Task A_worker_that_stops_takes_no_message_with_it()
+    {
+        var old = await Serve();
+        await Eventually.True(async () => (await old.Management.GetAsync("/readyz", Cancel)).IsSuccessStatusCode);
+        var stopped = old.Terminate();
+        await Task.Delay(500, Cancel); // SIGTERM has arrived, and the last receive still waits for a message
+        var order = Guid.NewGuid();
+        await _queues.Send("kitchen", "order.paid", Paid(order));
+        Assert.Equal(0, await stopped);
+
+        var next = await Serve();
+
+        // Sooner than the 30 seconds in which a lost message would come back.
+        await _queues.Receive("status", Of(order), 3, seconds: 10);
+    }
+
+    [Fact]
+    public async Task A_bad_message_ends_in_the_dead_letter_queue_and_the_others_go_on()
+    {
+        var worker = await Serve();
+        var before = await _queues.Depth("kitchen-dlq");
+        await _queues.Send("kitchen", "order.paid", "{\"orderId\":\"not an id\"}");
+        await _queues.Send("kitchen", "typed.by.nobody", "{}");
+        var order = Guid.NewGuid();
+        await _queues.Send("kitchen", "order.paid", Paid(order));
+
+        await _queues.Receive("status", Of(order), 3);
+        await Eventually.True(async () => await _queues.Depth("kitchen-dlq") == before + 2, seconds: 30);
+        await Eventually.True(async () => await worker.Metric("dishpatch_queue_messages", "queue=\"kitchen-dlq\"") >= 2);
+        Assert.Equal(5, await worker.Metric("dishpatch_messages_processed_total", "result=\"error\",type=\"order.paid\""));
+        Assert.Contains("\"attempt\":5", worker.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_worker_without_its_queue_is_alive_but_not_ready()
+    {
+        var worker = await Serve(kitchenUrl: _queues.Url("no-such-queue"));
+
+        using var alive = await worker.Management.GetAsync("/healthz", Cancel);
+        using var ready = await worker.Management.GetAsync("/readyz", Cancel);
+
+        Assert.Equal(HttpStatusCode.OK, alive.StatusCode);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, ready.StatusCode);
+        Assert.Contains("\"database\":\"Healthy\"", await ready.Content.ReadAsStringAsync(Cancel), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task It_is_ready_has_no_public_port_and_stops_cleanly()
+    {
+        var worker = await Serve();
+        await Eventually.True(async () =>
+        {
+            using var ready = await worker.Management.GetAsync("/readyz", Cancel);
+            return ready.StatusCode == HttpStatusCode.OK;
+        });
+        await Assert.ThrowsAsync<HttpRequestException>(() => worker.Http.GetAsync("/", Cancel));
+
+        Assert.Equal(0, await worker.Terminate());
+        Assert.True(!worker.Output.Contains("\"level\":\"error\"", StringComparison.Ordinal), worker.Output);
+    }
+
+    private static object Paid(Guid order) => new
+    {
+        orderId = order,
+        restaurantId = Guid.NewGuid(),
+        preparationSeconds = 30,
+        lines = new[] { new { dishId = Guid.NewGuid(), quantity = 1 } },
+    };
+
+    private static Func<System.Text.Json.JsonElement, bool> Of(Guid order) => body => body.GetProperty("orderId").GetGuid() == order;
+
+    private Task<List<string>> Sql(string sql) => demo.Database.Query("dishpatch_kitchen", sql, Cancel);
+
+    private async Task<ServiceProcess> Serve(int speed = 100, string? kitchenUrl = null)
+    {
+        var settings = demo.Database.Settings("DISHPATCH_DB_PASSWORD", "dishpatch_kitchen");
+        foreach (var (name, value) in _queues.Settings("kitchen", "dispatch", "status"))
+        {
+            settings[name] = value;
+        }
+
+        settings["DISHPATCH_SIMULATION_SPEED"] = $"{speed}";
+        settings["DISHPATCH_QUEUE_KITCHEN_URL"] = kitchenUrl ?? _queues.Url("kitchen");
+        var worker = await ServiceProcess.Serve(Repository.KitchenWorker, settings, Cancel);
+        _workers.Add(worker);
+        return worker;
+    }
+}
