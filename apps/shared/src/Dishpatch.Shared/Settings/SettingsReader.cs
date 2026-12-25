@@ -96,6 +96,8 @@ public sealed class SettingsReader(IConfiguration configuration)
         return networks;
     }
 
+    public string WithDefault(string name, string fallback) => Text(name) ?? fallback;
+
     public Uri? OptionalHttpUrl(string name)
     {
         var text = Text(name);

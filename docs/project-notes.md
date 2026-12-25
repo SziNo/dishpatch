@@ -286,3 +286,87 @@ lock (_lock)
 // Stops waiting after the check's timeout, but does not cancel the query.
 await running.WaitAsync(cancellationToken);
 ```
+
+## A3: sign-in, roles, staff and their restaurant
+
+### What was built
+
+- **The check of the token** in `api`: signature, issuer, audience, times, algorithm, for any OpenID Connect provider.
+- **Five endpoints**: `/api/config`, `/api/me`, `/api/board` and two for the admin's users. The table is in
+  `apps/api/README.md`.
+- **Keycloak** in the local stack, with a realm made from the demo data.
+- **Two kinds of tests**: a small issuer of our own, which can sign wrong tokens, and a real sign-in at Keycloak with the code
+  flow and PKCE.
+
+### Decisions
+
+- **The audience's claim is a setting.** An access token of Cognito has no `aud`; it names the app in `client_id`. Rejected:
+  switching the audience check off for Cognito, because then a token for another app of the same user pool would do.
+- **Access tokens only.** An id token is for the frontend. With both providers' settings it fails the audience check, and
+  both cases are tested.
+- **Everyone who is signed in is a customer.** Only `staff` and `admin` are groups. On Cognito a new user has no group, so a
+  `customer` group would need an admin's work, or a Lambda, before the first order. This is a small step away from the
+  brief, which lists `customer` as a role like the others.
+- **A member of staff never names a restaurant.** The routes under `/api/board` have no id; the restaurant comes from the
+  user's row. There is nothing to change in the address to see another restaurant.
+- **The group and the row are both needed.** The group comes from the provider, the restaurant from an admin of the app.
+- **A user's row is made at the first request that needs it**, with `ON CONFLICT DO NOTHING`, because a page sends several first
+  requests at once.
+- **Endpoints are closed by default**: the whole `/api` group requires a sign-in, and an open endpoint says so.
+- **The client learns that a token is bad, not why.**
+- **`/api/config` gives the frontend its sign-in settings.** The frontend is one static build for every environment.
+- **The provider is not in `/readyz`.** Its keys are cached, so signed-in users keep working when it is away.
+- **The realm file is generated, and a test compares it.** The ids of the Keycloak users are the `subject`s in the database, so
+  a demo user finds the seeded row.
+- **A package pinned by hand:** `Microsoft.Bcl.Cryptography` 10.0.16. The JWT package brings 10.0.2, which has a known
+  vulnerability (GHSA-jhxf-6qff-p2jg). NuGet's audit found it in the build. Transitive pinning is on now, so the version in
+  `Directory.Packages.props` is enough.
+
+### What went wrong, and what it taught
+
+- **A provider that could not be reached looked like a bad token.** The framework swallows the failed download of the keys,
+  and the answer was 401. The frontend would send the user to sign in again, and again. Now it is a 503.
+- **Two mistakes made on purpose were not caught at first**: no limit on the algorithm, and no `ON CONFLICT`. Both tests looked
+  right, but another protection hid the first, and the requests of the second did not really run at the same moment. The
+  tests are stronger now, and catch both.
+
+### Results
+
+- Every local check is green; the list is in `CLAUDE.md`.
+- Five mistakes made on purpose in copies each fail a test: no audience check, no issuer check, `/api` open by default, any
+  algorithm, no `ON CONFLICT`.
+- The compose check also asks whether the API can read Keycloak's keys inside the Docker network, and whether both name the
+  same issuer.
+
+### For the platform
+
+- Cognito: the settings are in `apps/api/README.md`. The user pool needs the groups `staff` and `admin`.
+- **To check on the platform:** a real access token of Cognito. The tests use a token with the same claims, made from its
+  documentation, not a real one.
+- Cognito puts no name into the access token, so a new user is called "Customer".
+- The pods need a way out to the issuer's address, for its keys.
+
+### The code, with its comments
+
+From `AuthExtensions.cs`:
+
+```csharp
+// A bad token is a 401. But the token also "fails" when the provider's keys could never be read,
+// and that is not the client's fault: with a 401 the frontend would send it to sign in again and
+// again. So ask for the keys here. They are cached: once read, this costs nothing.
+try
+{
+    await context.Options.ConfigurationManager!.GetConfigurationAsync(context.HttpContext.RequestAborted);
+}
+catch (InvalidOperationException exception)
+{
+    throw new DependencyUnavailableException("The identity provider", exception);
+}
+```
+
+From `Program.cs`:
+
+```csharp
+// Closed by default: an endpoint is open only where it says AllowAnonymous.
+var api = app.MapGroup("/api").RequireAuthorization();
+```

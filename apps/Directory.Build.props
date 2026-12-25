@@ -14,9 +14,10 @@
          downloaded. -->
     <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900;NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
     <!-- IDE0005 (unused usings) works in the build only with the documentation file on. CS1591
-         (a public member without a comment) is not wanted here. -->
+         (a public member without a comment) and CS1573 (some parameters have one, others not) are not
+         wanted here. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
 
     <!-- packages.lock.json fixes every package, the indirect ones too. CI restores in locked mode. -->
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>

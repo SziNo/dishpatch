@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Dishpatch.Api.Auth;
 using Dishpatch.Data.Model;
 
 namespace Dishpatch.Api.Demo;
@@ -30,6 +31,18 @@ public sealed class DemoData
 
     public IReadOnlyList<Courier> Couriers { get; }
 
+    /// <summary>The same people as accounts of the identity provider: the Keycloak realm is made from these.</summary>
+    /// <param name="Group">The group that makes the role; a customer needs none.</param>
+    public sealed record Account(string UserName, string DisplayName, string? Group, Guid? RestaurantId = null);
+
+    public static IReadOnlyList<Account> Accounts { get; } =
+    [
+        .. Enumerable.Range(1, 5).Select(number => new Account($"customer-{number}", $"Demo Customer {number}", null)),
+        .. DemoMenus.All.Select(plan =>
+            new Account($"staff-{plan.Slug}", $"Staff of {plan.Name}", Roles.Staff, RestaurantId(plan.Slug))),
+        new Account("admin", "Demo Admin", Roles.Admin),
+    ];
+
     public static DemoData Create()
     {
         // .NET keeps the sequence of a seeded Random the same between versions.
@@ -46,10 +59,7 @@ public sealed class DemoData
             .ToList();
 #pragma warning restore CA5394
 
-        var users = Enumerable.Range(1, 5).Select(number => CreateUser($"customer-{number}", $"Demo Customer {number}"))
-            .Concat(DemoMenus.All.Select(plan => CreateUser($"staff-{plan.Slug}", $"Staff of {plan.Name}", RestaurantId(plan.Slug))))
-            .Append(CreateUser("admin", "Demo Admin"))
-            .ToList();
+        var users = Accounts.Select(CreateUser).ToList();
         return new DemoData(restaurants, users, couriers);
     }
 
@@ -101,12 +111,12 @@ public sealed class DemoData
         return restaurant;
     }
 
-    private static User CreateUser(string userName, string displayName, Guid? restaurantId = null) => new()
+    private static User CreateUser(Account account) => new()
     {
-        Id = IdOf($"user/{userName}"),
-        Subject = SubjectOf(userName),
-        DisplayName = displayName,
-        RestaurantId = restaurantId,
+        Id = IdOf($"user/{account.UserName}"),
+        Subject = SubjectOf(account.UserName),
+        DisplayName = account.DisplayName,
+        RestaurantId = account.RestaurantId,
         CreatedAt = s_created,
     };
 

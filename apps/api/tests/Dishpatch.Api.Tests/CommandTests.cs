@@ -32,7 +32,9 @@ public sealed class CommandTests(DemoDatabase demo)
     [Theory]
     [InlineData("migrate", "DISHPATCH_DB_OWNER_PASSWORD is not set")]
     [InlineData("--", "DISHPATCH_DB_PASSWORD is not set")]
-    public async Task A_missing_password_is_named(string command, string message)
+    [InlineData("--", "DISHPATCH_AUTH_ISSUER must be set")]
+    [InlineData("--", "DISHPATCH_AUTH_AUDIENCE is not set")]
+    public async Task A_missing_setting_is_named(string command, string message)
     {
         var settings = demo.Database.Settings("UNUSED", "dishpatch_api");
 
@@ -69,7 +71,9 @@ public sealed class CommandTests(DemoDatabase demo)
             data.Restaurants.SelectMany(Prices).Order(StringComparer.Ordinal),
             (await demo.Database.Query("dishpatch_api", "SELECT id || ' ' || price_cents FROM dishpatch.dishes", Cancel))
                 .Order(StringComparer.Ordinal));
-        Assert.Equal(["18"], await demo.Database.Query("dishpatch_api", "SELECT count(*) FROM dishpatch.users", Cancel));
+        // Other tests add people of their own; the demo users share one moment.
+        Assert.Equal(["18"], await demo.Database.Query(
+            "dishpatch_api", "SELECT count(*) FROM dishpatch.users WHERE created_at = '2026-12-01T08:00:00Z'", Cancel));
         Assert.Equal(["8"], await demo.Database.Query("dishpatch_dispatch", "SELECT count(*) FROM dispatch.couriers", Cancel));
 
         // A change here breaks the realm, the load generator and every replayed incident.
@@ -84,9 +88,8 @@ public sealed class CommandTests(DemoDatabase demo)
     {
         await using var database = await TestDatabase.Start(Cancel);
         Assert.Equal(0, (await database.RunSetup(Cancel)).ExitCode);
-        var (api, management) = await ApiProcess.Serve(database.Settings("DISHPATCH_DB_PASSWORD", "dishpatch_api"), Cancel);
-        await using var running = api;
-        using var client = management;
+        await using var api = await ApiProcess.Serve(
+            TestIssuer.Settings("http://localhost:1", database.Settings("DISHPATCH_DB_PASSWORD", "dishpatch_api")), Cancel);
         Assert.Equal(HttpStatusCode.OK, await Status("/readyz"));
 
         // Paused, not stopped: connections hang instead of being refused, the harder case.
@@ -107,13 +110,13 @@ public sealed class CommandTests(DemoDatabase demo)
             Assert.InRange(Stopwatch.GetElapsedTime(back).TotalSeconds, 0, 20);
         }
 
-        var metrics = await client.GetStringAsync("/metrics", Cancel);
+        var metrics = await api.Management.GetStringAsync("/metrics", Cancel);
         Assert.Contains("db_client_connection_pool_name=\"dishpatch-api\"", metrics, StringComparison.Ordinal);
         Assert.DoesNotContain("Host=", metrics, StringComparison.Ordinal);
 
         async Task<HttpStatusCode> Status(string path)
         {
-            using var response = await client.GetAsync(path, Cancel);
+            using var response = await api.Management.GetAsync(path, Cancel);
             return response.StatusCode;
         }
     }

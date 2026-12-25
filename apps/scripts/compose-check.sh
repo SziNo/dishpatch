@@ -15,5 +15,23 @@ for round in first second; do
   curl -fsS --retry 30 --retry-delay 1 --retry-all-errors --max-time 3 -o /dev/null http://127.0.0.1:8081/readyz 2>/dev/null ||
     { "${compose[@]}" logs --no-color; echo "FAIL  /readyz after the $round start"; exit 1; }
   echo "PASS  the $round start: every step ended with 0, and /readyz answers 200"
+
+  # A token with a signature of nobody: 401 means that the API could read Keycloak's keys over the
+  # inner network and refused the token; until Keycloak is up it is a 503.
+  token="$(printf '{"alg":"RS256","kid":"x"}' | base64 | tr -d '=\n').$(printf '{"sub":"x"}' | base64 | tr -d '=\n').eA"
+  status=503
+  for _ in $(seq 90); do
+    status=$(curl -s -o /dev/null -w '%{http_code}' --max-time 8 -H "Authorization: Bearer $token" http://127.0.0.1:8080/api/me || true)
+    [[ "$status" == 503 ]] || break
+    sleep 1
+  done
+  issuer=$(curl -fsS --max-time 5 http://127.0.0.1:8180/realms/dishpatch/.well-known/openid-configuration | jq -r .issuer)
+  configured=$(curl -fsS --max-time 5 http://127.0.0.1:8080/api/config | jq -r .oidc.issuer)
+  if [[ "$status" != 401 || "$issuer" != "$configured" ]]; then
+    "${compose[@]}" logs --no-color api keycloak
+    echo "FAIL  sign-in: status $status, Keycloak's issuer $issuer, the API's $configured"
+    exit 1
+  fi
+  echo "PASS  the API reads Keycloak's keys, and both name the same issuer"
   "${compose[@]}" down --timeout 10 >/dev/null 2>&1 # the volume stays
 done

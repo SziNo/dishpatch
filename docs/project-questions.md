@@ -210,3 +210,67 @@ The line holds its own copy of the name and the price. An admin can delete or ch
 was.
 
 </details>
+
+## A3: sign-in, roles, staff and their restaurant
+
+1. Cognito's access token has no `aud`. Why not simply switch the audience check off there?
+
+<details>
+<summary>Answer</summary>
+
+Then any access token of the same user pool would be accepted, also one that was given to another app. `client_id` holds the
+same information under another name, so the check stays and only the claim's name changes.
+
+</details>
+
+2. What is the difference between 401 and 403, and why does the frontend care?
+
+<details>
+<summary>Answer</summary>
+
+401: we do not know who you are, so signing in can help. 403: we know, and you may not, so signing in again does not help.
+The frontend sends only the first one to the sign-in page.
+
+</details>
+
+3. The identity provider is down. Who can still use the app?
+
+<details>
+<summary>Answer</summary>
+
+Everyone with a valid token, on every pod that has already read the keys. New sign-ins fail, and so does a token that has to
+be renewed. A pod that started during the outage has no keys, and answers 503 to signed-in requests.
+
+**The trap:** the API does not call the provider for each request. It only needs the public keys.
+
+</details>
+
+4. Why is there no `/api/restaurants/{id}/board`?
+
+<details>
+<summary>Answer</summary>
+
+An id in the address is something a user can change, and then every route has to check it. Here the restaurant comes from the
+user's row, so the check cannot be forgotten.
+
+</details>
+
+5. An admin takes the `staff` group from somebody at the provider. When does the board close for them?
+
+<details>
+<summary>Answer</summary>
+
+When their access token runs out: the group is inside the token. Taking the restaurant away in the app works at once,
+because the row is read at every request.
+
+</details>
+
+6. A test passed, but the mistake made on purpose passed too. What does that say?
+
+<details>
+<summary>Answer</summary>
+
+That the test does not check what its name says. Here the HMAC token was refused, but by another protection than the list of
+algorithms. A test is worth something once it has been seen to fail.
+
+</details>

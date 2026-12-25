@@ -1,6 +1,6 @@
 # dishpatch-api
 
-The REST API under `/api`. So far it has only the version endpoint; the settings, logs, metrics and health checks come
+The REST API under `/api`. The settings, logs, metrics and health checks come
 from [`Dishpatch.Shared`](../shared/README.md), the database settings from [`db/`](../db/README.md).
 
 ## Commands
@@ -16,12 +16,43 @@ command).
 
 ## Endpoints
 
-| Endpoint           | Answer                                   |
-| ------------------ | ---------------------------------------- |
-| `GET /api/version` | `{"version":"0.1.0","commit":"abc1234"}` |
+| Endpoint                               | Who       | Answer                                                           |
+| -------------------------------------- | --------- | ---------------------------------------------------------------- |
+| `GET /api/version`                     | everyone  | the version and the commit                                       |
+| `GET /api/config`                      | everyone  | how the frontend signs in: issuer, client id, scope              |
+| `GET /api/me`                          | signed in | id, name, roles, and the restaurant of a member of staff         |
+| `GET /api/board`                       | staff     | the user's own restaurant; 403 without one                       |
+| `GET /api/admin/users?page=&pageSize=` | admin     | the people who have signed in                                    |
+| `PUT /api/admin/users/{id}/restaurant` | admin     | `{"restaurantId": "..."}`, or `null` to take the person off; 204 |
+
+Every endpoint is closed unless it says otherwise in the code. 401 means no good token, 403 the wrong role, 503 that the
+identity provider's keys could never be read. Everyone who is signed in is a customer; `staff` and `admin` are groups in the
+token.
+
+## Sign-in settings
+
+| Variable                        | Default                                          | Keycloak (local)                         | Cognito                                                     |
+| ------------------------------- | ------------------------------------------------ | ---------------------------------------- | ----------------------------------------------------------- |
+| `DISHPATCH_AUTH_ISSUER`         | required                                         | `http://localhost:8180/realms/dishpatch` | `https://cognito-idp.<region>.amazonaws.com/<user pool id>` |
+| `DISHPATCH_AUTH_AUDIENCE`       | required                                         | `dishpatch-api`                          | the app client's id                                         |
+| `DISHPATCH_AUTH_AUDIENCE_CLAIM` | `aud`                                            | `aud`                                    | `client_id`                                                 |
+| `DISHPATCH_AUTH_GROUPS_CLAIM`   | `groups`                                         | `groups`                                 | `cognito:groups`                                            |
+| `DISHPATCH_AUTH_CLIENT_ID`      | required                                         | `dishpatch-web`                          | the app client's id                                         |
+| `DISHPATCH_AUTH_SCOPE`          | `openid profile`                                 |                                          |                                                             |
+| `DISHPATCH_AUTH_METADATA_URL`   | the issuer + `/.well-known/openid-configuration` | the address inside the Docker network    |                                                             |
+
+The API takes **access tokens** only, signed with RS256.
+
+The realm of the local Keycloak, `apps/keycloak/dishpatch-realm.json`, is made from the demo data. After a change there:
+
+```bash
+DISHPATCH_UPDATE_FILES=1 dotnet test --project api/tests/Dishpatch.Api.Tests --filter-method '*realm_file*'
+```
+
+## Readiness
 
 `/readyz` needs the database: it runs `SELECT 1` on the service's own pool and answers within about 2 seconds, also when
-the database hangs.
+the database hangs. The identity provider is not part of it: when it is away, the keys already read still work.
 
 ## Run and test
 

@@ -12,7 +12,10 @@ public sealed class VersionTests : IDisposable
     private readonly WebApplicationFactory<Program> _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(host => host
         .UseSetting("DISHPATCH_DB_HOST", "db.example.com")
         .UseSetting("DISHPATCH_DB_NAME", "dishpatch")
-        .UseSetting("DISHPATCH_DB_PASSWORD", "unused"));
+        .UseSetting("DISHPATCH_DB_PASSWORD", "unused")
+        .UseSetting("DISHPATCH_AUTH_ISSUER", "https://idp.example.com")
+        .UseSetting("DISHPATCH_AUTH_AUDIENCE", "dishpatch-api")
+        .UseSetting("DISHPATCH_AUTH_CLIENT_ID", "dishpatch-web"));
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 

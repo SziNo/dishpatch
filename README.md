@@ -15,8 +15,8 @@ Work in progress, built phase by phase. Each phase is one or two pull requests.
 | ----- | ----------------------------------------------------------------------------- | ----------- |
 | A0    | the repository, the docs                                                      | done        |
 | A1    | the .NET skeleton, `api` with its image, minimal CI, the ruleset's checks     | done        |
-| A2    | data model, migrations, the setup SQL and the database roles, `seed-demo`     | in review   |
-| A3    | sign-in, Keycloak, roles, staff and their restaurant                          | not started |
+| A2    | data model, migrations, the setup SQL and the database roles, `seed-demo`     | done        |
+| A3    | sign-in, Keycloak, roles, staff and their restaurant                          | in review   |
 | A4a   | restaurants, menus with the cache, the admin API                              | not started |
 | A4b   | cart, checkout, `payment-provider`, the resilient payment call                | not started |
 | A5a   | the outbox and its relay, the queues, `kitchen-worker`                        | not started |
@@ -58,6 +58,9 @@ docker compose --file apps/compose.yaml up --build --detach
 curl http://localhost:8080/api/version       # health and metrics are on http://localhost:8081
 docker compose --file apps/compose.yaml down # add --volumes to delete the data too
 ```
+
+Keycloak is on http://localhost:8180 with demo users: `customer-1` to `customer-5`, `staff-bistro` and one more for every
+restaurant, and `admin`. The password of each is `dishpatch`. They can sign in once the frontend exists (A7).
 
 ## Documentation
 
