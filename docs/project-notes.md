@@ -445,3 +445,85 @@ From `AdminMenuEndpoints.cs`:
 // This locks the restaurant's row, so a second change waits here and cannot mix its hours in.
 var changed = await database.Restaurants.Where(r => r.Id == id).ExecuteUpdateAsync(...);
 ```
+
+## A4b: the cart, the checkout, the payment
+
+### What was built
+
+- **The cart** (`/api/cart`), one per customer, in the database.
+- **The checkout** (`POST /api/orders`), and the customer's orders with their timeline.
+- **`payment-provider`**, the simulated third party: authorize, capture, refund, with a realistic spread of latencies.
+- **The resilient call** to it: timeouts, retries, a circuit breaker, with metrics.
+- **Two scripts**: `build-images.sh` builds every image, `sign-in.sh` gets a demo user's token without a browser. The compose
+  check now places a real order.
+
+### How a checkout works
+
+1. In one transaction: read the cart and the prices, compare the total with the one the customer saw, store the order as
+   `placed`.
+2. Ask the provider. No transaction and no connection is held meanwhile.
+3. In one transaction: `paid` or `payment_failed`, the timeline step, the kitchen's message in the outbox, the empty cart.
+
+### Decisions
+
+- **The order is stored before the payment**, a small difference from the brief's flow ("authorizes the payment, then the
+  order and the outbox row in one transaction"). The payment needs an id that survives a crash, and a failed payment
+  should be visible in the database. The outbox row is still in the same transaction as `paid`.
+- **The client chooses a `checkoutId`.** The same one sent again finds the same order, so a double click, a lost answer or a
+  pod that died cannot make a second order or a second payment. The provider gets the order's id as its idempotency key.
+- **A timeout means "not paid".** Nobody knows whether the provider said yes, but it only reserved the money. The capture
+  comes later (A5b), so a reservation nobody captures expires.
+- **The limits:** 2 seconds for one try, 2 retries, 7 seconds together. The circuit opens when half of at least 10 calls in
+  20 seconds failed, and lets a call try again after 15 seconds. Four of these are settings.
+- **The failures are different answers:** 402 declined, 504 no answer in time, 503 not available, each with a `code` for the
+  frontend. So the API's own error rate shows a provider's outage.
+- **No card number anywhere.** The checkout takes the name of a test card, so nobody can type a real one by mistake.
+- **`payment-provider` remembers nothing.** A payment's id is made from the idempotency key, so any copy gives the same
+  answer. It checks no caller: on the platform only `api` may reach it (a network policy).
+- **The cart is in PostgreSQL** and not in Valkey, which may lose it at any moment.
+- **A customer's row is locked while the cart changes or becomes an order.** Rejected: unique constraints alone, which cannot
+  say "one restaurant per cart".
+- **The metrics count on our side of the retries and on the other side**: `dishpatch_payment_attempts_total` is every call
+  that goes out, `dishpatch_payment_duration_seconds` is what the customer waits.
+- **The images are built by one script**, in one CI job. Rejected: a matrix, because each entry would be a new required
+  check in the ruleset.
+
+### What went wrong, and what it taught
+
+- **The first retry did not retry.** `AddRetry(new() { ... })` takes Polly's general options, which know exceptions only: an
+  answer with the status 500 counted as a success, for the circuit breaker too. The HTTP options
+  (`HttpRetryStrategyOptions`) are needed. A test with a provider that fails twice found it.
+
+### Results
+
+- The tests use a provider that hangs, fails, comes back or is not there; a pod that is killed during the payment; a customer
+  who closes the page; eight equal checkouts at once; and a pool of 2 connections with 8 payments waiting.
+- Three mistakes made on purpose in copies each fail a test: no lock on the customer, the answer stored whatever the order's
+  status is, the payment stopped when the customer leaves.
+
+### The first SLIs
+
+| SLI                     | Good means                                                                              |
+| ----------------------- | --------------------------------------------------------------------------------------- |
+| order placement success | `POST /api/orders` answers below 500, from `http_server_request_duration_seconds_count` |
+| payment latency         | p95 of `dishpatch_payment_duration_seconds` with `result="approved"` under 1 second     |
+
+### Left
+
+- An order whose pod died, and whose customer never came back, stays `placed`. A clean-up comes in A5a, with the relay.
+
+### The code, with its comments
+
+From `Checkout.cs`:
+
+```csharp
+// Only from "placed": when the same checkout runs twice at once, one of them writes.
+var changed = await database.Orders.Where(o => o.Id == order.Id && o.Status == OrderStatus.Placed).ExecuteUpdateAsync(...);
+```
+
+From `PaymentClient.cs`:
+
+```csharp
+// The "Http..." options matter: Polly's general ones do not see a 5xx as a failure.
+pipeline.AddTimeout(settings.TotalTimeout);
+```

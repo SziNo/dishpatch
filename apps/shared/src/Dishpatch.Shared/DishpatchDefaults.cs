@@ -43,6 +43,7 @@ public static class DishpatchDefaults
             .AddFilter("Microsoft.AspNetCore", frameworkLevel)
             .AddFilter("Microsoft.EntityFrameworkCore", frameworkLevel)
             .AddFilter("Npgsql", frameworkLevel)
+            .AddFilter("Polly", frameworkLevel) // a failed try is a warning; the good ones are not worth a line
             .AddFilter("System.Net.Http", frameworkLevel);
 
         builder.WebHost.ConfigureKestrel(kestrel =>

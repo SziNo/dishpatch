@@ -26,6 +26,7 @@ public sealed class RightsTests(DemoDatabase demo)
 
         Assert.Equal(
             """
+            dishpatch_api dishpatch.cart_items DELETE,INSERT,SELECT,UPDATE
             dishpatch_api dishpatch.dishes DELETE,INSERT,SELECT,UPDATE
             dishpatch_api dishpatch.menu_categories DELETE,INSERT,SELECT,UPDATE
             dishpatch_api dishpatch.opening_hours DELETE,INSERT,SELECT,UPDATE

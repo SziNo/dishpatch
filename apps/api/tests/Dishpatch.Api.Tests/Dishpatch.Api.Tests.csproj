@@ -11,5 +11,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Dishpatch.Api/Dishpatch.Api.csproj" />
+    <!-- Only built: the tests start it as a program of its own. -->
+    <ProjectReference Include="../../../payment-provider/src/Dishpatch.PaymentProvider/Dishpatch.PaymentProvider.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

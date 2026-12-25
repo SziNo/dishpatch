@@ -10,6 +10,7 @@ internal sealed class ApiProcess : IAsyncDisposable
 {
     private readonly Process _process;
     private readonly StringBuilder _output = new();
+    private bool _disposed;
 
     private ApiProcess(Process process) => _process = process;
 
@@ -39,14 +40,16 @@ internal sealed class ApiProcess : IAsyncDisposable
     }
 
     /// <summary>Starts the API and waits until it is alive.</summary>
-    public static async Task<ApiProcess> Serve(IReadOnlyDictionary<string, string> settings, CancellationToken cancel)
+    /// <param name="program">Another service's program, instead of the API.</param>
+    public static async Task<ApiProcess> Serve(
+        IReadOnlyDictionary<string, string> settings, CancellationToken cancel, string? program = null)
     {
         var (http, management) = (FreePort(), FreePort());
         var api = Start([], new Dictionary<string, string>(settings)
         {
             ["DISHPATCH_HTTP_PORT"] = $"{http}",
             ["DISHPATCH_MANAGEMENT_PORT"] = $"{management}",
-        });
+        }, program);
         api.Http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{http}") };
         api.Management = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{management}") };
         for (var attempt = 0; attempt < 100 && !api._process.HasExited; attempt++)
@@ -68,6 +71,12 @@ internal sealed class ApiProcess : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
         if (!_process.HasExited)
         {
             _process.Kill();
@@ -79,9 +88,9 @@ internal sealed class ApiProcess : IAsyncDisposable
         _process.Dispose();
     }
 
-    private static ApiProcess Start(string[] arguments, IReadOnlyDictionary<string, string> settings)
+    private static ApiProcess Start(string[] arguments, IReadOnlyDictionary<string, string> settings, string? program = null)
     {
-        var start = new ProcessStartInfo("dotnet", [Path.Combine(AppContext.BaseDirectory, "Dishpatch.Api.dll"), .. arguments])
+        var start = new ProcessStartInfo("dotnet", [program ?? Path.Combine(AppContext.BaseDirectory, "Dishpatch.Api.dll"), .. arguments])
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,

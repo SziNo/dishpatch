@@ -72,22 +72,19 @@ jobs:
       - name: Copy apps/ out of the repository
         run: git archive HEAD apps | tar -x -C "$RUNNER_TEMP"
       # The image is only built and tested here; pushing it is the platform repository's job.
-      - name: Build the image
+      - name: Build the images
         env:
           GIT_COMMIT: ${{ github.sha }}
-        run: >-
-          docker buildx build --platform linux/amd64 --load
-          --build-context "nuget-cache=$HOME/.nuget/packages"
-          --build-arg "GIT_COMMIT=${GIT_COMMIT::7}"
-          --file "$RUNNER_TEMP/apps/api/Dockerfile"
-          --tag dishpatch-api:ci "$RUNNER_TEMP/apps"
-      - name: Smoke test
+        run: '"$RUNNER_TEMP/apps/scripts/build-images.sh" "${GIT_COMMIT::7}" "$HOME/.nuget/packages"'
+      - name: Smoke tests
         env:
           GIT_COMMIT: ${{ github.sha }}
-        run: apps/scripts/smoke-test.sh dishpatch-api:ci dishpatch-api "${GIT_COMMIT::7}"
-      # The local stack with this image: setup SQL, migrate, seed, api, and a second start.
+        run: |
+          apps/scripts/smoke-test.sh dishpatch-api:local dishpatch-api "${GIT_COMMIT::7}"
+          apps/scripts/smoke-test.sh dishpatch-payment-provider:local dishpatch-payment-provider
+      # The whole local stack with these images, one real order, and a second start.
       - name: Compose check
-        run: docker tag dishpatch-api:ci dishpatch-api:local && apps/scripts/compose-check.sh
+        run: apps/scripts/compose-check.sh
 
   lint:
     name: lint

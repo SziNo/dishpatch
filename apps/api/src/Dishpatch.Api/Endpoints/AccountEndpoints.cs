@@ -1,4 +1,5 @@
 using Dishpatch.Api.Auth;
+using Dishpatch.Api.Restaurants;
 using Dishpatch.Data;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -10,8 +11,6 @@ internal static class AccountEndpoints
     public sealed record ClientConfig(OidcConfig Oidc);
 
     public sealed record OidcConfig(string Issuer, string ClientId, string Scope);
-
-    public sealed record RestaurantName(Guid Id, string Name);
 
     /// <param name="Restaurant">Where a member of staff works.</param>
     public sealed record Me(Guid Id, string DisplayName, IReadOnlyList<string> Roles, RestaurantName? Restaurant);

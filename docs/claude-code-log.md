@@ -70,3 +70,11 @@ wrong.
   `setup.sql` needs no extra `GRANT`. That and the real Cognito token are checked in the platform's live test.
 - **Changed from the plan:** no OpenTelemetry package for Redis; the cache has its own span and counter.
 - **Went wrong, and found by a test:** a validation error named the C# property (`PriceCents`) and not the JSON field.
+
+## A4b: the cart, the checkout, the payment
+
+- **Done alone:** the whole phase.
+- **Went wrong, and found by a test:** the retries and the circuit breaker did not see a 5xx as a failure, because of the wrong
+  options class.
+- **A small difference from the brief:** the order is stored as `placed` before the payment, not only after it. The reason is in
+  the notes.
