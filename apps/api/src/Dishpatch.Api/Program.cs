@@ -62,8 +62,18 @@ try
         // A field left out, or a null where there must be a value, is a 400 and not a silent default.
         json.SerializerOptions.RespectRequiredConstructorParameters = true;
         json.SerializerOptions.RespectNullableAnnotations = true;
+        json.SerializerOptions.NumberHandling = JsonNumberHandling.Strict; // "2" is not 2
         json.SerializerOptions.Converters.Add(new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false));
     });
+
+    // The frontend's types come from this document (api/openapi.json). It is not served in production:
+    // nobody needs it there.
+    builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document, _, _) =>
+    {
+        document.Info = new() { Title = "Dishpatch", Version = "1" };
+        document.Servers = null;
+        return Task.CompletedTask;
+    }));
 
     var app = builder.Build();
     app.UseDishpatchDefaults();
@@ -82,6 +92,10 @@ try
     admin.MapAdminMenus();
     admin.MapAdminOverview();
     app.MapLive();
+    if (app.Environment.IsDevelopment())
+    {
+        app.MapOpenApi().AllowAnonymous();
+    }
 
     await app.RunAsync();
     return 0;

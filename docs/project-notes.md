@@ -760,3 +760,74 @@ From `StatusMessages.cs`:
 // Perhaps the pod that stored it died before it told the browsers.
 await live.Changed(order, change.Status, change.OccurredAt);
 ```
+
+## A7: the frontend's frame
+
+### What was built
+
+- **The Vue app**: restaurants, menu, cart, checkout with test cards, the list of orders, one order (asked again every 5 seconds;
+  live in A8). Sign-in with the code flow and PKCE.
+- **The API's OpenAPI document** (`apps/api/openapi.json`) and the TypeScript types made from it, each with a drift check.
+- **A browser check**: the production build in Chromium, against the whole stack with Keycloak, under the CSP that
+  CloudFront will send.
+
+### Decisions
+
+- **The OpenAPI file is compared by a test**, like the Keycloak realm. Rejected: a file made during the build, which nobody
+  sees in a review. The document is served only in development.
+- **The API takes numbers only as numbers** (`"2"` was accepted for 2 before). Else every number in the types would be
+  `number | string`.
+- **TypeScript 5.9 for the whole app.** `openapi-typescript` needs 5, and `typescript-eslint` does not take 7 yet. So the type
+  generator needs no package of its own, as A0 had planned.
+- **The tokens are in `sessionStorage`**: a reload keeps the person signed in, a closed tab does not. What protects them from
+  foreign scripts is the CSP. Rejected: memory only (every reload would go to the identity provider), `localStorage` (stays
+  after the tab), and a backend that holds the session (the API is stateless).
+- **The checkout keeps its id until the result is known.** No answer: the same id again, so nobody pays twice. A payment that surely
+  failed: a new id, because it is a new order.
+- **System fonts and icons as SVG paths**, so nothing comes from another address.
+- **The frontend's checks run in the CI job `image`**: the browser check needs the packages there, and a new job would be a new
+  required check in the ruleset. The question is in the pull request.
+- **The browser is a container** (Playwright's image, pinned in `compose.yaml`), the same on a laptop and in the CI.
+
+### What went wrong, and what it taught
+
+- **Under the strict CSP all colours were gone.** Vuetify writes its theme into a `<style>` element when the page starts. The usual
+  answers are `'unsafe-inline'`, or a nonce, which a static page cannot have. Vuetify gives the text to a "head manager" if the
+  app has one, so a small one makes a style sheet object of it. The CSP stays strict.
+- **The unit tests and the build could not see this.** Only a browser with the real policy could, so that check came now and not in A10.
+- **A click on Vuetify's select did nothing in the test**: another element lies over the input. Three choices are better as radio
+  buttons anyway.
+
+### Results
+
+- Both browser tests pass with no CSP message and no script error: sign-in back to the same menu, reload, a declined card, a second card,
+  the order, sign-out.
+- The checkout fits a screen of 320 pixels, and the menu was looked at with 375.
+- All JavaScript together is about 165 kB with gzip (`cat dist/assets/*.js | gzip -c | wc -c`); a page loads only its part.
+- Mistakes made on purpose are caught: an id that changes on every try, one that never changes, a return address on another site,
+  a changed field in the API.
+- `npm audit`: nothing in what we ship (`--omit=dev`); 5 moderate ones in the test tools, about patterns that only we write.
+
+### For the platform
+
+- The CSP, the caching and the fallback to `index.html` are in `apps/frontend/README.md`.
+- To check there: `connect-src` with Cognito's two addresses, and signing out at Cognito, which wants `client_id` and `logout_uri`.
+
+### The code, with its comments
+
+From `checkout.ts`:
+
+```ts
+/**
+ * One checkout. The id is what protects from paying twice: while nobody knows whether the last try
+ * arrived (no answer, a broken gateway), the next try sends the same id, and the API finds the same
+ * order. After a payment that surely failed, the next try is a new order and gets a new id.
+ */
+```
+
+From `vuetify.ts`:
+
+```ts
+const sheet = new CSSStyleSheet();
+document.adoptedStyleSheets.push(sheet); // no inline style for the CSP
+```

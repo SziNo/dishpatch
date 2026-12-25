@@ -531,3 +531,47 @@ harder to find than a clear "no".
 It holds the access token. Whoever reads the log could use it until it expires.
 
 </details>
+
+## A7: the frontend's frame
+
+1. The customer presses "Pay", and the network breaks before the answer. They press again. Why is there no second payment?
+
+<details>
+<summary>Answer</summary>
+
+The second try has the same checkout id, and the API answers with the order of the first one.
+
+**The trap:** a disabled button protects only from a double click, not from a lost answer.
+
+</details>
+
+2. Why does a declined card need a new checkout id then?
+
+<details>
+<summary>Answer</summary>
+
+The old id belongs to the order whose payment failed. With it, the API would show the same failure again, whatever the new
+card is.
+
+</details>
+
+3. The build and the unit tests were green, and the page had no colours. Why?
+
+<details>
+<summary>Answer</summary>
+
+The CSP refused the `<style>` element that Vuetify adds in the browser. Only a browser that gets the real policy can show this.
+
+**The trap:** `npm run dev` looks fine too, because it sends no CSP.
+
+</details>
+
+4. Somebody sends a link to the sign-in whose return address is `//evil.example`. What happens?
+
+<details>
+<summary>Answer</summary>
+
+The app goes to its start page: it returns only to its own paths. `//evil.example` starts with a slash, but a browser reads it
+as another site.
+
+</details>
