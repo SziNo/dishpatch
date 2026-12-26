@@ -1267,3 +1267,62 @@ From `QueueConsumer.cs`:
 ```csharp
 await hidden; // or it could hide the message again after it was given back
 ```
+
+## B2: change events and the offline dataset
+
+**What:** each service says what runs and with which configuration. `dataset/run.py` runs the scenarios one after the other, and writes each one as files: metrics, logs, traces, alerts and
+changes, and apart from them the truth. The format is in `dataset/README.md`.
+
+### Decisions
+
+| Decision                                                                  | Why                                                                                 | Rejected                                    |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------- |
+| a hash of the configuration, not the settings                             | it shows that something changed, and tells no value                                 | the names and the values in the log         |
+| passwords are not in the hash                                             | a hash of a weak password can be guessed                                            | hashing everything                          |
+| the hash of the fault file is only in `hidden/`                           | it changes in the first second of each fault, and would give the start away (Szino) | an entry in `changes.json`                  |
+| a deploy is in `changes.json` with its setting, the old and the new value | on the platform the Git history shows it too                                        | only a new hash                             |
+| **signs of the fault are removed at their source**, not in the export     | the live platform would show them too                                               | a filter in the export                      |
+| the export fails on such a sign                                           | a dataset that gives the answer away gives good results that are worth nothing      | a warning                                   |
+| the plan comes from the seed and the scenario's name                      | one scenario can be repeated alone                                                  | one row of random numbers for the whole run |
+| the scenarios are shuffled, and the folders have numbers                  | the name and the order say nothing                                                  | folders with the scenario's name            |
+| a scenario is `dev` or `holdout` for all seeds                            | otherwise a scenario from `holdout` would be known from `dev`                       | a split by runs                             |
+| the traces are a sample, with all kinds in it                             | thousands of equal ones help nobody                                                 | all of them                                 |
+| a run without the cause's alert is reported as wrong                      | such an incident is not a fair question                                             | keeping it without a word                   |
+
+**So the question "what changed?" is tested by real deploys.** In `innocent-deploy` the change is not the cause, in `bad-deploy` and in the bad release of B7 it is. A fault that is switched on leaves no
+entry, as a defect in real life often has no change next to it either.
+
+### Results
+
+Three incidents, one after the other, with `dataset/run.py --seed 1 slow-list-empty-pool impatient-consumer innocent-deploy`:
+
+| Scenario               | Alerts | Size   | Time  |
+| ---------------------- | ------ | ------ | ----- |
+| `slow-list-empty-pool` | 12     | 1.2 MB | 8 min |
+| `impatient-consumer`   | 8      | 1.3 MB | 9 min |
+| `innocent-deploy`      | 7      | 1.5 MB | 9 min |
+
+- The numbers of alerts are the same as in the catalog, although the strength and the load were others. All of the causes' alerts fired.
+- After `impatient-consumer` the stack did not calm down, because its dead letters stay. So the next one got a fresh stack, as planned.
+- The whole set runs at the end of Part B, when all scenarios are there.
+
+### What the check found
+
+- **The type `FaultSwitch` was in the stack traces**, as a parameter of the endpoint. The names in them say nothing now, and a test holds that.
+- `pg_sleep` was in the traces, and EF Core wrote it into the log when it failed. The span shows the text of a real query now.
+- Loki answers with an error when a part is over 4 MB, and lines with a stack trace are long. The export asks for smaller parts then.
+
+### The code, with its comments
+
+From `RestaurantList.cs`:
+
+```csharp
+/// The fault db.slow-query. The endpoint does not take the FaultSwitch itself: the types of a method's
+/// parameters are in every stack trace, and an AI that reads the logs must not find the answer there.
+```
+
+From `dataset/run.py`:
+
+```python
+# The place in the row must not tell the scenario either. Always out of all of them, so a single one keeps its number.
+```

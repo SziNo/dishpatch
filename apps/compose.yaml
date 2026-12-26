@@ -230,6 +230,7 @@ services:
     environment:
       DISHPATCH_LOAD_PROFILE: ${DISHPATCH_LOAD_PROFILE:-smoke}
       DISHPATCH_LOAD_MINUTES: ${DISHPATCH_LOAD_MINUTES:-}
+      DISHPATCH_LOAD_FACTOR: ${DISHPATCH_LOAD_FACTOR:-}
       DISHPATCH_LOAD_FAVOURITE_DISH: ${DISHPATCH_LOAD_FAVOURITE_DISH:-}
 
   # The browser of scripts/browser-check.sh; "up" does not start it. The version is the one of

@@ -1,0 +1,81 @@
+[
+  {
+    "alert": "PaymentCircuitOpen",
+    "service": "dishpatch-api",
+    "labels": {
+      "job": "dishpatch-api",
+      "severity": "critical"
+    },
+    "firedAt": "2026-12-26T15:14:41.000Z",
+    "resolvedAt": "2026-12-26T15:18:41.000Z",
+    "runbook": "docs/runbooks/PaymentCircuitOpen.md"
+  },
+  {
+    "alert": "ApiErrorRateHigh",
+    "service": "dishpatch-api",
+    "labels": {
+      "http_route": "/api/orders/",
+      "job": "dishpatch-api",
+      "severity": "critical"
+    },
+    "firedAt": "2026-12-26T15:15:21.000Z",
+    "resolvedAt": null,
+    "runbook": "docs/runbooks/ApiErrorRateHigh.md"
+  },
+  {
+    "alert": "OrdersNotPaid",
+    "service": "dishpatch-api",
+    "labels": {
+      "job": "dishpatch-api",
+      "severity": "critical"
+    },
+    "firedAt": "2026-12-26T15:15:26.000Z",
+    "resolvedAt": null,
+    "runbook": "docs/runbooks/OrdersNotPaid.md"
+  },
+  {
+    "alert": "PaymentCallsFailing",
+    "service": "dishpatch-payment-provider",
+    "labels": {
+      "job": "dishpatch-api",
+      "severity": "critical"
+    },
+    "firedAt": "2026-12-26T15:15:26.000Z",
+    "resolvedAt": "2026-12-26T15:18:21.000Z",
+    "runbook": "docs/runbooks/PaymentCallsFailing.md"
+  },
+  {
+    "alert": "ApiLatencyHigh",
+    "service": "dishpatch-api",
+    "labels": {
+      "http_route": "/api/orders/",
+      "job": "dishpatch-api",
+      "severity": "warning"
+    },
+    "firedAt": "2026-12-26T15:16:21.000Z",
+    "resolvedAt": "2026-12-26T15:17:56.000Z",
+    "runbook": "docs/runbooks/ApiLatencyHigh.md"
+  },
+  {
+    "alert": "PaymentSlow",
+    "service": "dishpatch-payment-provider",
+    "labels": {
+      "job": "dishpatch-api",
+      "severity": "warning"
+    },
+    "firedAt": "2026-12-26T15:16:21.000Z",
+    "resolvedAt": "2026-12-26T15:17:56.000Z",
+    "runbook": "docs/runbooks/PaymentSlow.md"
+  },
+  {
+    "alert": "DeliveriesFallingBehind",
+    "service": "dishpatch-dispatch-worker",
+    "labels": {
+      "job": "dishpatch-api",
+      "severity": "critical"
+    },
+    "firedAt": "2026-12-26T15:16:36.000Z",
+    "resolvedAt": "2026-12-26T15:17:01.000Z",
+    "runbook": "docs/runbooks/DeliveriesFallingBehind.md"
+  }
+]

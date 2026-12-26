@@ -11,11 +11,16 @@ public static class DatabaseExtensions
     public static void AddDishpatchDatabase(
         this IServiceCollection services, DatabaseSettings settings, string applicationName)
     {
-        services.AddSingleton(_ => new NpgsqlDataSourceBuilder(settings.ConnectionString(applicationName))
+        services.AddSingleton(_ =>
         {
-            // The pool's name is a metric label. The default is the connection string, host included.
-            Name = applicationName,
-        }.Build());
+            var source = new NpgsqlDataSourceBuilder(settings.ConnectionString(applicationName))
+            {
+                // The pool's name is a metric label. The default is the connection string, host included.
+                Name = applicationName,
+            };
+            RestaurantQuery.Hide(source);
+            return source.Build();
+        });
         services.AddDbContext<DishpatchDbContext>((provider, options) =>
             options.UseDishpatchNpgsql(provider.GetRequiredService<NpgsqlDataSource>()));
         services.AddSingleton<DatabaseHealthCheck>(); // one, because it remembers the running query

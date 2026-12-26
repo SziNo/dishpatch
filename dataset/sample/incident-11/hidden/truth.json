@@ -1,0 +1,108 @@
+{
+  "scenario": "innocent-deploy",
+  "set": "dev",
+  "seed": 1,
+  "plan": {
+    "factor": 1.34,
+    "seconds": [99, 258, 103],
+    "steps": [
+      {
+        "deploy": "DISHPATCH_CACHE_MENU_SECONDS",
+        "value": "120"
+      },
+      {
+        "wait": 40
+      },
+      {
+        "fault": "payment.latency",
+        "settings": {
+          "delayMs": 8718
+        }
+      }
+    ]
+  },
+  "incidents": 1,
+  "causes": [
+    {
+      "service": "dishpatch-payment-provider",
+      "what": "each answer takes 8 seconds longer",
+      "startedAt": "2026-12-26T15:13:59.926Z",
+      "endedAt": "2026-12-26T15:17:31.170Z"
+    }
+  ],
+  "alerts": [
+    {
+      "alert": "PaymentCircuitOpen",
+      "service": "dishpatch-api",
+      "labels": {
+        "job": "dishpatch-api",
+        "severity": "critical"
+      },
+      "firedAt": "2026-12-26T15:14:41.000Z",
+      "role": "symptom"
+    },
+    {
+      "alert": "ApiErrorRateHigh",
+      "service": "dishpatch-api",
+      "labels": {
+        "http_route": "/api/orders/",
+        "job": "dishpatch-api",
+        "severity": "critical"
+      },
+      "firedAt": "2026-12-26T15:15:21.000Z",
+      "role": "symptom"
+    },
+    {
+      "alert": "OrdersNotPaid",
+      "service": "dishpatch-api",
+      "labels": {
+        "job": "dishpatch-api",
+        "severity": "critical"
+      },
+      "firedAt": "2026-12-26T15:15:26.000Z",
+      "role": "symptom"
+    },
+    {
+      "alert": "PaymentCallsFailing",
+      "service": "dishpatch-payment-provider",
+      "labels": {
+        "job": "dishpatch-api",
+        "severity": "critical"
+      },
+      "firedAt": "2026-12-26T15:15:26.000Z",
+      "role": "cause"
+    },
+    {
+      "alert": "ApiLatencyHigh",
+      "service": "dishpatch-api",
+      "labels": {
+        "http_route": "/api/orders/",
+        "job": "dishpatch-api",
+        "severity": "warning"
+      },
+      "firedAt": "2026-12-26T15:16:21.000Z",
+      "role": "symptom"
+    },
+    {
+      "alert": "PaymentSlow",
+      "service": "dishpatch-payment-provider",
+      "labels": {
+        "job": "dishpatch-api",
+        "severity": "warning"
+      },
+      "firedAt": "2026-12-26T15:16:21.000Z",
+      "role": "cause"
+    },
+    {
+      "alert": "DeliveriesFallingBehind",
+      "service": "dishpatch-dispatch-worker",
+      "labels": {
+        "job": "dishpatch-api",
+        "severity": "critical"
+      },
+      "firedAt": "2026-12-26T15:16:36.000Z",
+      "role": "symptom"
+    }
+  ],
+  "causeAlertsMissing": []
+}

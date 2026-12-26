@@ -1,10 +1,9 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using Dishpatch.Api.Live;
-using Dishpatch.Data;
+using Dishpatch.Api.Restaurants;
 using Dishpatch.Shared.Faults;
 using Microsoft.AspNetCore.SignalR;
-using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 namespace Dishpatch.Api.Faults;
@@ -14,6 +13,7 @@ internal static class ApiFaults
 {
     public static void AddApiFaults(this IServiceCollection services)
     {
+        services.AddSingleton<RestaurantList>();
         services.AddHostedService<PoolLeak>();
         services.AddSingleton<LiveConnections>();
         services.AddHostedService<LiveDrop>();
@@ -48,15 +48,6 @@ internal static class ApiFaults
 
             return next(context);
         });
-    }
-
-    /// <summary>db.slow-query: on the request's own connection, so the connections pile up like with a real slow query.</summary>
-    public static async Task SlowDown(this FaultSwitch faults, DishpatchDbContext database, CancellationToken cancel)
-    {
-        if (faults.Hits(FaultCatalog.SlowQuery, out var fault))
-        {
-            await database.Database.ExecuteSqlAsync($"SELECT pg_sleep({fault.Delay.TotalSeconds})", cancel);
-        }
     }
 
     private static void Burn(TimeSpan time)

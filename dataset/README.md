@@ -1,0 +1,67 @@
+# The incident dataset
+
+Every scenario of the [catalog](../docs/incidents/README.md) as files: what Prometheus, Loki and Tempo knew while it happened, and apart from
+that, the truth. A program that looks for causes can be tested with them again and again, without a running system.
+
+**The dataset itself is not in the repository.** It is made on the developer's machine, and stays there (`dataset/out/`). Here are its format, the
+programs that make it, and one small [sample](sample/).
+
+## Make it
+
+```bash
+apps/scripts/build-images.sh
+dataset/run.py --seed 1                              # every scenario, about two and a half hours
+dataset/run.py --seed 1 slow-kitchen two-faults      # only these
+```
+
+- It runs one scenario after the other. The next one starts when no alert fires or is about to, and all queues are empty, the dead letters
+  too. If that does not happen in four minutes, the next one gets a fresh stack.
+- It can be stopped and started again: a finished incident is not run twice.
+- The exit code is 1 when something is wrong with an incident: a sign of the fault in the visible part, no alert for the cause, or alerts in a run
+  without an incident.
+
+## The files of one incident
+
+```
+out/seed-1/dev/incident-04/
+  incident.json        id, format version, from, to, the services
+  alerts.json          every alert that fired: alert, service, labels, firedAt, resolvedAt (null: still fires), runbook
+  changes.json         what ran and what changed, see below
+  metrics.jsonl.gz     one series in a line: name, labels, values [[unix seconds, number or null], ...], every 5 seconds
+  logs.jsonl.gz        one log line in a line, as the service wrote it, and the container's name
+  traces.jsonl.gz      one trace in a line: traceId, why (failed, slow, sample), spans
+  hidden/              NOT for the program under test
+    truth.json         the scenario, the seed, the plan, the causes with their times, the role of each alert
+    fault-file.json    each version of the fault file, with its time and its hash
+    logs.jsonl.gz      the log lines about the faults
+    metrics.jsonl.gz   dishpatch_faults_active
+```
+
+- All times are UTC in ISO 8601, except in `values`.
+- The window goes from some quiet minutes before the incident to a minute or two after it. A test "as if it were now" cuts the files itself, for example two minutes
+  after the first `firedAt`.
+- The traces are a sample: for each half minute at most 40 failed ones, 40 that took longer than a second, and 60 others.
+
+`changes.json` has three kinds of entries, in the order of time:
+
+| `kind`                 | From where                     | Fields                                                          |
+| ---------------------- | ------------------------------ | --------------------------------------------------------------- |
+| `running`              | `dishpatch_build_info`         | `service`, `version`, `commit`, `configuration` (a hash)        |
+| `start`                | the services' own log line     | the same, and `container`                                       |
+| `deploy` or `rollback` | what the Git history would say | `service`, `setting`, `from`, `to` (null: not set, the default) |
+
+## What is hidden, and why
+
+- **Everything about the faults**: the metric, the log lines, and the fault file's hash. A new hash in `changes.json` would show the first second of each fault. So "what
+  changed?" is tested by real deploys only: by one that is the cause, and by one that is not.
+- **Also the seed and the plan**: with them and `scenarios.json` the scenario could be found out.
+- The number of an incident says nothing: the scenarios are shuffled.
+- `export.py` looks for such signs in every visible file: the names of the faults and of the scenarios, `pg_sleep`, the hashes. One hit is an error.
+
+## Against overfitting
+
+- **No two seeds give the same incident.** [scenarios.json](scenarios.json) has ranges for the strength of the fault, for its start and its length, and for the load. The seed
+  picks a number out of each. The same seed gives the same plan again; the measured numbers still differ a little, because it is a real system.
+- **Two sets**, also in `scenarios.json`: `dev` to work with, and `holdout`, about a quarter, only for the final measurement. **Do not tune a prompt, a rule or a threshold on
+  `holdout`, and do not read its results while you still change something.** A set is a property of the scenario, not of the run: otherwise a
+  scenario from `holdout` would be known from `dev`.

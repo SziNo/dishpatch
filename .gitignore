@@ -45,3 +45,6 @@ kubeconfig
 
 # Python
 __pycache__/
+
+# The incident dataset: it stays on the developer's machine
+/dataset/out/

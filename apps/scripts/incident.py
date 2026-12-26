@@ -139,72 +139,99 @@ def fired(start, end, change):
             "still firing" if last > end - 2 * EVERY else f"{last - change:.0f} s")
 
 
-def run_steps(steps, file, compose, env):
-    """Returns how many seconds it took."""
-    start = time.monotonic()
-    faults = {}
-    for step in steps:
-        what, _, how = step.partition(":")
-        if what == "wait":
-            time.sleep(int(how))
-        elif what == "deploy":
-            subprocess.run([*compose, "run", "--detach", "--no-deps", "--name", NEW_VERSION, "--env", how, "api"],
-                           env=env, check=True, capture_output=True)
-        else:
-            faults[what] = {"enabled": True, **json.loads(how or "{}")}
-            file.write_text(json.dumps(faults))
-    return int(time.monotonic() - start)
+class Stack:
+    """The local stack under load, with a folder for the fault file."""
+
+    def __init__(self, observed, profile="steady", minutes=1.0, dish="", factor=1.0):
+        # The same folder for each run: the stack keeps it.
+        folder = pathlib.Path(tempfile.gettempdir(), "dishpatch-incident")
+        folder.mkdir(exist_ok=True)
+        folder.chmod(0o755)
+        self.file = folder / "faults.json"
+        self.file.write_text("{}")
+        self.compose = ["docker", "compose", "--env-file", APPS / "loadgen/load.env", "--file", APPS / "compose.yaml"]
+        if observed:
+            self.compose += ["--file", APPS / "compose.observability.yaml"]
+        self.env = os.environ | {
+            "DISHPATCH_FAULTS_FOLDER": str(folder),
+            "DISHPATCH_LOAD_PROFILE": profile,
+            "DISHPATCH_LOAD_MINUTES": f"{minutes:.2f}",
+            "DISHPATCH_LOAD_FAVOURITE_DISH": dish,
+            "DISHPATCH_LOAD_FACTOR": f"{factor}",
+        }
+
+    def run(self, *command, **options):
+        return subprocess.run([*self.compose, *command], env=self.env, check=True, capture_output=True, **options)
+
+    def up(self):
+        self.run("up", "--detach", "--no-build", "--wait")
+        for address in ("http://127.0.0.1:8180/realms/dishpatch", "http://127.0.0.1:8081/readyz"):
+            subprocess.run(["curl", "-fsS", "--retry", "60", "--retry-delay", "1", "--retry-all-errors", "-o", os.devnull, address],
+                           check=True, capture_output=True)
+
+    def down(self):
+        self.run("--profile", "load", "down", "--volumes", "--timeout", "5")
+
+    def steps(self, steps):
+        """Does them, and returns the moment and the text of each one."""
+        faults, done = {}, []
+        for step in steps:
+            what, _, how = step.partition(":")
+            if what == "wait":
+                time.sleep(int(how))
+                continue
+            if what == "deploy":
+                self.run("run", "--detach", "--no-deps", "--name", NEW_VERSION, "--env", how, "api")
+            else:
+                faults[what] = {"enabled": True, **json.loads(how or "{}")}
+                self.file.write_text(json.dumps(faults))
+            done.append((time.time(), step))
+        return done
+
+    def take_back(self):
+        self.file.write_text("{}")
+        subprocess.run(["docker", "rm", "--force", NEW_VERSION], check=False, capture_output=True)
+
+
+def play(stack, steps, seconds):
+    """One incident on a stack that is up: the windows, the moments, and what the load generator said."""
+    load = subprocess.Popen([*stack.compose, "run", "--rm", "loadgen"], env=stack.env,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        time.sleep(15)  # the sign-ins and the first connections
+        begin = time.time()
+        before = watch(seconds[0])
+        change = time.time()
+        done = stack.steps(steps)
+        during = watch(max(int(change + seconds[1] - time.time()), EVERY), before.looks[-1])
+        back = time.time()
+        stack.take_back()
+        after = watch(seconds[2])
+        end = time.time()
+        report = load.communicate(timeout=90)[0]
+    finally:
+        stack.take_back()
+        load.terminate()
+    return {"windows": (before, during, after), "begin": begin, "change": change, "steps": done, "back": back, "end": end, "report": report}
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("steps", nargs="+")
-    parser.add_argument("--dish", help="one order in five is for this dish")
+    parser.add_argument("--dish", default="", help="one order in five is for this dish")
     parser.add_argument("--seconds", nargs=3, type=int, help="30 60 45, or 90 210 90 with --alerts")
     parser.add_argument("--alerts", action="store_true")
     parser.add_argument("--profile", default="steady")
     args = parser.parse_args()
-    args.seconds = args.seconds or ([90, 210, 90] if args.alerts else [30, 60, 45])
+    seconds = args.seconds or ([90, 210, 90] if args.alerts else [30, 60, 45])
 
-    folder = pathlib.Path(tempfile.gettempdir(), "dishpatch-incident")  # the same for each run: the stack keeps it
-    folder.mkdir(exist_ok=True)
-    folder.chmod(0o755)
-    file = folder / "faults.json"
-    file.write_text("{}")
-    compose = ["docker", "compose", "--env-file", APPS / "loadgen/load.env", "--file", APPS / "compose.yaml"]
-    if args.alerts:
-        compose += ["--file", APPS / "compose.observability.yaml"]
-    env = os.environ | {
-        "DISHPATCH_FAULTS_FOLDER": str(folder),
-        "DISHPATCH_LOAD_PROFILE": args.profile,
-        "DISHPATCH_LOAD_MINUTES": f"{(sum(args.seconds) + 25) / 60:.2f}",
-        "DISHPATCH_LOAD_FAVOURITE_DISH": args.dish or "",
-    }
-    subprocess.run([*compose, "up", "--detach", "--no-build", "--wait"], env=env, check=True, capture_output=True)
-    for address in ("http://127.0.0.1:8180/realms/dishpatch", "http://127.0.0.1:8081/readyz"):
-        subprocess.run(["curl", "-fsS", "--retry", "60", "--retry-delay", "1", "--retry-all-errors", "-o", os.devnull, address],
-                       check=True, capture_output=True)
-
-    load = subprocess.Popen([*compose, "run", "--rm", "loadgen"], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    try:
-        time.sleep(15)  # the sign-ins and the first connections
-        begin = time.time()
-        before = watch(args.seconds[0])
-        change = time.time()
-        took = run_steps(args.steps, file, compose, env)
-        during = watch(max(args.seconds[1] - took, EVERY), before.looks[-1])
-        file.write_text("{}")
-        subprocess.run(["docker", "rm", "--force", NEW_VERSION], check=False, capture_output=True)
-        after = watch(args.seconds[2])
-        alerts = list(fired(begin, time.time(), change)) if args.alerts else []
-        report = load.communicate(timeout=90)[0]
-    finally:
-        file.write_text("{}")
-        load.terminate()
-        subprocess.run(["docker", "rm", "--force", NEW_VERSION], check=False, capture_output=True)
+    stack = Stack(args.alerts, args.profile, (sum(seconds) + 25) / 60, args.dish)
+    stack.up()
+    run = play(stack, args.steps, seconds)
+    alerts = list(fired(run["begin"], run["end"], run["change"])) if args.alerts else []
 
     print("| | before | during | after |\n| --- | --- | --- | --- |")
-    for (what, first), (_, second), (_, third) in zip(before.rows(), during.rows(), after.rows(), strict=True):
+    for (what, first), (_, second), (_, third) in zip(*(window.rows() for window in run["windows"]), strict=True):
         print(f"| {what} | {first} | {second} | {third} |")
     if args.alerts:
         print(f"\nAlerts: {sum(count for _, _, count, *_ in alerts)}, from {len({service for _, service, *_ in alerts})} services\n")
@@ -212,7 +239,7 @@ def main():
         for row in alerts:
             print("| " + " | ".join(map(str, row)) + " |")
     print("\nThe customers' side:")
-    print("\n".join(line for line in report.splitlines() if re.search(r"orders_|live_|✗|checks_failed|http_req_duration|dropped|reason", line)))
+    print("\n".join(line for line in run["report"].splitlines() if re.search(r"orders_|live_|✗|checks_failed|http_req_duration|dropped|reason", line)))
 
 
 if __name__ == "__main__":
