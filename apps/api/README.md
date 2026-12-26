@@ -195,16 +195,8 @@ scripts/smoke-test.sh dishpatch-api:local dishpatch-api
 token=$(scripts/sign-in.sh customer-1)                             # a demo user's token, from the local Keycloak
 scripts/compose-check.sh                                           # the local stack must be stopped
 
-docker compose up --detach && docker compose stop api              # a database to measure with
-scripts/measure-startup.sh dishpatch-api:local 7 1 --network dishpatch_default \
-  -e DISHPATCH_DB_HOST=postgres -e DISHPATCH_DB_NAME=dishpatch -e DISHPATCH_DB_TLS=Disable \
-  -e DISHPATCH_DB_PASSWORD=api-local-only -e DISHPATCH_AUTH_ISSUER=http://localhost:8180/realms/dishpatch \
-  -e DISHPATCH_AUTH_AUDIENCE=dishpatch-api -e DISHPATCH_AUTH_CLIENT_ID=dishpatch-web \
-  -e DISHPATCH_PAYMENT_URL=http://payment-provider:8080 -e AWS_ACCESS_KEY_ID=x -e AWS_SECRET_ACCESS_KEY=x \
-  -e DISHPATCH_QUEUE_KITCHEN_URL=http://elasticmq:9324/000000000000/dishpatch-kitchen \
-  -e DISHPATCH_QUEUE_DISPATCH_URL=http://elasticmq:9324/000000000000/dishpatch-dispatch \
-  -e DISHPATCH_QUEUE_STATUS_URL=http://elasticmq:9324/000000000000/dishpatch-status \
-  -e DISHPATCH_CACHE_HOST=valkey -e DISHPATCH_CACHE_TLS=Disable -e DISHPATCH_CACHE_PASSWORD=valkey-local-only
+docker compose up --detach --wait                                  # a stack to measure with
+scripts/measure-all.sh 7 1                                         # the start and the memory of every service
 ```
 
 It runs as UID **1654** with a read-only root filesystem; only `/tmp` must be writable. It has no shell. Build arguments:

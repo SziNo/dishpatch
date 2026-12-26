@@ -152,3 +152,13 @@ wrong.
 - **Done alone:** how the consumer learns that it is not ready, the metric, the overrides for the test tools.
 - **Corrected by itself:** the wait between two tries was wrong in two scenarios of A9b.
 - **Checked with mistakes on purpose:** a gate that never closes is caught by a test of the courier's worker and by one of the API.
+
+## A10b: the local stack with observability, and measurements
+
+- **Decided by Szino:** the check that follows one order through Tempo, Loki and Prometheus is not a part of the pull requests' CI, because
+  its image is almost 4 GB. It had been put into the required job `image` first.
+- **Done alone:** how the logs get to Loki, the check itself, no nightly run (Szino agreed).
+- **Not tested here:** the new workflow on GitHub. It can run only after the merge.
+- **Went wrong:** the first measurement of the start stopped after `api`, because a service without settings was taken for an error. Repaired and
+  run again for the others.
+- **A new rule from Szino:** a long measurement is waited for in the same turn. Twice the work stood still, because nothing wakes the session up.

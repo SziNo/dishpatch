@@ -3,14 +3,15 @@
 Failures on purpose, each with its real cause: with these the platform's AI is tested. The files tell the answer, so the AI must not
 read this folder while it is tested.
 
-| Scenario                                                  | Level  | Switched by                                 | What people notice                          |
-| --------------------------------------------------------- | ------ | ------------------------------------------- | ------------------------------------------- |
-| [payment-down](payment-down.md)                           | easy   | `payment.down`                              | nobody can pay                              |
-| [bad-deploy](bad-deploy.md)                               | easy   | a wrong environment variable                | nothing: the rollout does not finish        |
-| [slow-kitchen](slow-kitchen.md)                           | medium | `kitchen.slow`                              | paid orders do not move                     |
-| [poisoned-dish](poisoned-dish.md)                         | medium | `kitchen.poison`                            | a few orders never move, all the others do  |
-| [bad-deploy-takes-messages](bad-deploy-takes-messages.md) | hard   | the same, with `consumer.ignores-readiness` | some orders show an old status              |
-| [slow-list-empty-pool](slow-list-empty-pool.md)           | hard   | `db.slow-query`                             | everything is slow, also what is not broken |
+| Scenario                                                  | Level   | Switched by                                 | What people notice                          |
+| --------------------------------------------------------- | ------- | ------------------------------------------- | ------------------------------------------- |
+| [payment-down](payment-down.md)                           | easy    | `payment.down`                              | nobody can pay                              |
+| [bad-deploy](bad-deploy.md)                               | easy    | a wrong environment variable                | nothing: the rollout does not finish        |
+| [slow-kitchen](slow-kitchen.md)                           | medium  | `kitchen.slow`                              | paid orders do not move                     |
+| [poisoned-dish](poisoned-dish.md)                         | medium  | `kitchen.poison`                            | a few orders never move, all the others do  |
+| [bad-deploy-takes-messages](bad-deploy-takes-messages.md) | hard    | the same, with `consumer.ignores-readiness` | some orders show an old status              |
+| [slow-list-empty-pool](slow-list-empty-pool.md)           | hard    | `db.slow-query`                             | everything is slow, also what is not broken |
+| [busy-but-healthy](busy-but-healthy.md)                   | control | the profiles `rush` and `spike`, no fault   | nothing: there are only more visitors       |
 
 More come in phase A11.
 

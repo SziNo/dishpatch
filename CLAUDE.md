@@ -18,6 +18,9 @@ This replaces the "wait for my OK before every phase" and "stop after every phas
 - **Stop and ask only when the decision is Szino's:** a paid service, a change of scope, a change of the brief,
   something hard to undo. Everywhere else follow best practice and write the reason in the notes.
 - **When unsure:** write the question in the pull request and carry on with the sensible default.
+- **Never hand the turn back while a measurement or a long command runs in the background**: nothing wakes the session up when it
+  ends. Wait in the same turn (look at its state every few minutes, with `sleep` in between), then go on. Stop only when the
+  decision is Szino's, or at the end of a phase if Szino asked for that.
 - **End of a phase:**
   1. every check has run, each exit code is 0, and "all green" is stated;
   2. the docs are updated;

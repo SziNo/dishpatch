@@ -27,7 +27,7 @@ Work in progress, built phase by phase. Each phase is one or two pull requests.
 | A9a   | fault injection in every service                                              | done        |
 | A9b   | the load generator, the first incident scenarios                              | done        |
 | A10a  | a copy that is not ready takes no messages; the Dependabot alerts             | done        |
-| A10b  | the full local stack with observability, the complete CI, measurements        | not started |
+| A10b  | the full local stack with observability, the complete CI, measurements        | done        |
 | A11   | the incident catalog, the runbooks, the "Before the platform" list            | not started |
 
 ## Stack
@@ -67,6 +67,15 @@ restaurant, and `admin`. The password of each is `dishpatch`. The frontend:
 ```bash
 cd apps/frontend && npm ci && npm run dev    # http://localhost:5173
 ```
+
+With Grafana, Prometheus, Loki and Tempo (an image of almost 4 GB):
+
+```bash
+docker compose --file apps/compose.yaml --file apps/compose.observability.yaml up --build --detach
+```
+
+Then http://localhost:3000, "Explore": an order's trace is in Tempo, and its log lines are in Loki with
+`{service_name=~"dishpatch-.+"} | trace_id="..."`.
 
 To send simulated customers, or to break something on purpose, see `apps/loadgen/README.md` and `docs/incidents/`.
 

@@ -179,7 +179,7 @@ def main():
     for (what, first), (_, second), (_, third) in zip(before.rows(), during.rows(), after.rows(), strict=True):
         print(f"| {what} | {first} | {second} | {third} |")
     print("\nThe customers' side:")
-    print("\n".join(line for line in report.splitlines() if re.search(r"orders_|live_|✗|checks_failed|reason", line)))
+    print("\n".join(line for line in report.splitlines() if re.search(r"orders_|live_|✗|checks_failed|http_req_duration|dropped|reason", line)))
 
 
 if __name__ == "__main__":
