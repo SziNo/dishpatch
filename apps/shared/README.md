@@ -116,6 +116,16 @@ file; each takes its own faults from it:
 - **What can be seen:** the metric `dishpatch_faults_active{fault="..."}` (1 or 0, only with the master switch on), and a log line of
   `Dishpatch.Shared.Faults.FaultSwitch` when a fault goes on or off.
 
+## What runs here
+
+For the question "what changed?" each service says at its start which version it is, and with which configuration:
+
+- a log line of `Dishpatch.Shared.ChangeEvent`: `version`, `commit`, `configuration`
+- the metric `dishpatch_build_info{version, commit, configuration}`, always 1
+
+`configuration` is a short hash of all `DISHPATCH_` and `OTEL_` variables. Three kinds are left out: passwords (a hash of a weak one can be guessed), `OTEL_EXPORTER_OTLP_HEADERS`
+(it can hold a token), and `DISHPATCH_FAULTS_*` (the experiment must not show). So a changed password does not change the hash.
+
 ## Behaviour
 
 - **`HEAD`** on every `GET` route answers like `GET`, without a body.

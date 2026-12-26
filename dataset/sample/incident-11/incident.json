@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "id": "incident-11",
+  "from": "2026-12-26T15:11:46.783Z",
+  "to": "2026-12-26T15:19:09.821Z",
+  "services": [
+    "dishpatch-api",
+    "dishpatch-payment-provider",
+    "dishpatch-kitchen-worker",
+    "dishpatch-dispatch-worker"
+  ]
+}

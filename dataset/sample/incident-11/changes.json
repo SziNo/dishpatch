@@ -1,0 +1,59 @@
+[
+  {
+    "time": "2026-12-26T15:11:46.783Z",
+    "kind": "running",
+    "service": "dishpatch-api",
+    "version": "0.1.0",
+    "commit": "dev",
+    "configuration": "08e8c8af8112"
+  },
+  {
+    "time": "2026-12-26T15:11:46.783Z",
+    "kind": "running",
+    "service": "dishpatch-payment-provider",
+    "version": "0.1.0",
+    "commit": "dev",
+    "configuration": "3dd5c4cc1e10"
+  },
+  {
+    "time": "2026-12-26T15:11:46.783Z",
+    "kind": "running",
+    "service": "dishpatch-dispatch-worker",
+    "version": "0.1.0",
+    "commit": "dev",
+    "configuration": "6b6021c73809"
+  },
+  {
+    "time": "2026-12-26T15:11:46.783Z",
+    "kind": "running",
+    "service": "dishpatch-kitchen-worker",
+    "version": "0.1.0",
+    "commit": "dev",
+    "configuration": "8c81d43e6c8e"
+  },
+  {
+    "time": "2026-12-26T15:13:20.596Z",
+    "kind": "deploy",
+    "service": "dishpatch-api",
+    "setting": "DISHPATCH_CACHE_MENU_SECONDS",
+    "from": null,
+    "to": "120"
+  },
+  {
+    "time": "2026-12-26T15:13:20.991Z",
+    "kind": "start",
+    "service": "dishpatch-api",
+    "container": "dishpatch-new-version",
+    "version": "0.1.0",
+    "commit": "dev",
+    "configuration": "cca89a6b796a"
+  },
+  {
+    "time": "2026-12-26T15:17:31.170Z",
+    "kind": "rollback",
+    "service": "dishpatch-api",
+    "setting": "DISHPATCH_CACHE_MENU_SECONDS",
+    "from": "120",
+    "to": null
+  }
+]

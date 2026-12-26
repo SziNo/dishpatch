@@ -189,3 +189,9 @@ wrong.
 - **Decided by Szino:** the pause as the default, the upper limit, the old behaviour as a fault.
 - **Done alone:** which failures count as transient, one try at a time, the new result `postponed`.
 - **Unsure:** a single message that always times out holds up its queue for some minutes. Written down as a limit.
+
+## B2: change events and the offline dataset
+
+- **Decided by Szino:** the hidden hash, the dataset stays local, the seed and the ranges, the `dev` and `holdout` sets.
+- **Done alone:** the format, which scenarios are in `holdout`, the sizes of the trace sample.
+- **Went wrong:** the first export stopped at a limit of Loki. The second one found the name of the fault switch in the stack traces.

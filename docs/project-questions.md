@@ -845,3 +845,34 @@ One for each time it was taken. After three minutes it goes back to SQS. Then th
 No: every message would fail in the same way. So it is kept, like after a broken connection. After a change of the password the service needs the new one, and the messages are still there.
 
 </details>
+
+## B2: change events and the offline dataset
+
+1. Why is the hash of the fault file hidden, and the hash of the configuration not?
+
+<details>
+<summary>Answer</summary>
+
+A new hash of the fault file means: the fault began in this second. No real defect tells that. The configuration changes with a real deploy, and on the platform everybody can see that.
+
+</details>
+
+2. An AI finds the right cause in 95% of the incidents. Why is this number alone worth little?
+
+<details>
+<summary>Answer</summary>
+
+The prompt may have been improved until just these incidents came out right. That is why there is a `holdout` set, which nobody looks at while something is still changed.
+
+**The trap:** a new seed is not enough. It changes the numbers of a scenario, and the scenario is still a known one.
+
+</details>
+
+3. Why is a sign like `pg_sleep` removed in the application, and not when the files are written?
+
+<details>
+<summary>Answer</summary>
+
+The live platform reads the same traces and logs, without the export. The export still looks for signs, because the next one may come from a place that nobody thought of.
+
+</details>

@@ -40,6 +40,7 @@ public static class DishpatchDefaults
         var reader = new SettingsReader(builder.Configuration);
         services.AddSingleton(FaultSettings.Read(reader, serviceName));
         reader.ThrowIfInvalid();
+        services.AddHostedService<ChangeEvent>();
         services.AddSingleton<FaultSwitch>();
         services.AddHostedService(provider => provider.GetRequiredService<FaultSwitch>());
         services.AddHostedService<MemoryLeak>();

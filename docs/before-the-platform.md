@@ -90,6 +90,8 @@ without AWS.
 - **the ConfigMap with the faults: leave it out of the change feed that the triage reads**, with its commits and its hash. It changes at the first second of each fault. The real deploys
   stay in the feed: they are what the question "what changed?" is tested with
 - `docs/incidents/`, with `truth.json`
-- in the traces: the statement `SELECT pg_sleep(...)` of the slow query. A real slow query would show its own text there.
+- `dataset/`, with the split and the ranges in `scenarios.json`
+
+The traces and the stack traces are safe: the slow query shows the text of a real one, and no type or method with "fault" in its name is in them.
 
 It may read the runbooks and the alert rules.

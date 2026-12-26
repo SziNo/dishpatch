@@ -35,6 +35,7 @@ bigger rate.
 | `DISHPATCH_LOAD_URL`            | `http://localhost:8080`           | the address in front of the API                                                 |
 | `DISHPATCH_LOAD_PROFILE`        | `smoke`                           | the profile                                                                     |
 | `DISHPATCH_LOAD_MINUTES`        | the profile's                     | makes it shorter or longer, with the same shape                                 |
+| `DISHPATCH_LOAD_FACTOR`         | `1`                               | that many times the visitors of the profile, from 0.2 to 3                      |
 | `DISHPATCH_LOAD_CUSTOMERS`      | `customer-1` to `customer-5`      | the demo users that order, comma-separated                                      |
 | `DISHPATCH_LOAD_PASSWORD`       | `dishpatch`                       | their password; on the platform it comes from a secret                          |
 | `DISHPATCH_LOAD_REDIRECT_URL`   | `http://localhost:5173/signed-in` | an address that the identity provider accepts after the sign-in                 |

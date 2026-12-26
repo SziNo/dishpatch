@@ -142,7 +142,7 @@ public sealed class ServiceProcess : IAsyncDisposable
         return service;
     }
 
-    private static int FreePort()
+    public static int FreePort()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();

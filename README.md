@@ -30,7 +30,7 @@ The phases A0 to A11 built the system. Part B makes it a better target for testi
 | A10b  | the full local stack with observability, the complete CI, measurements        | done        |
 | A11   | the incident catalog, the runbooks, the "Before the platform" list            | done        |
 | B1    | a consumer that pauses when a dependency is away                              | done        |
-| B2    | change events, the offline dataset of incidents                               | not started |
+| B2    | change events, the offline dataset of incidents                               | done        |
 | B3    | the format of a diagnosis, the scorer                                         | not started |
 | B4    | a day's traffic, slow and flapping faults                                     | not started |
 | B5    | the service catalog, SLOs as code                                             | not started |
@@ -99,6 +99,7 @@ To send simulated customers, or to break something on purpose, see `apps/loadgen
 - [`apps/loadgen/README.md`](apps/loadgen/README.md): the simulated customers and their profiles.
 - [`docs/incidents/`](docs/incidents/README.md): failures on purpose, each with its real cause, its alerts and measured numbers.
 - [`apps/alerts/`](apps/alerts/README.md) and [`docs/runbooks/`](docs/runbooks/README.md): the alert rules, and what to do for each.
+- [`dataset/`](dataset/README.md): the same failures as files, for testing a program that looks for causes.
 - [`docs/before-the-platform.md`](docs/before-the-platform.md): everything the platform has to provide.
 - [`apps/db/README.md`](apps/db/README.md): the roles, the setup SQL, the schemas, new migrations.
 - [`docs/project-brief.md`](docs/project-brief.md): the brief the project started from.

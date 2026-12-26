@@ -1,0 +1,22 @@
+[
+  {
+    "time": "2026-12-26T15:11:46.783Z",
+    "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "content": {}
+  },
+  {
+    "time": "2026-12-26T15:13:59.926Z",
+    "sha256": "2274783674165227365b06b9dbc47a0dafab16011490b723e20d61d1070bfdce",
+    "content": {
+      "payment.latency": {
+        "enabled": true,
+        "delayMs": 8718
+      }
+    }
+  },
+  {
+    "time": "2026-12-26T15:17:31.170Z",
+    "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "content": {}
+  }
+]

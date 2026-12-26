@@ -1,0 +1,472 @@
+{
+  "payment-down": {
+    "set": "dev",
+    "factor": {
+      "from": 0.8,
+      "to": 1.4
+    },
+    "seconds": [
+      {
+        "from": 90,
+        "to": 150
+      },
+      {
+        "from": 210,
+        "to": 280
+      },
+      {
+        "from": 90,
+        "to": 120
+      }
+    ],
+    "steps": [
+      {
+        "fault": "payment.down",
+        "cause": 0
+      }
+    ]
+  },
+  "bad-deploy": {
+    "set": "dev",
+    "factor": {
+      "from": 0.8,
+      "to": 1.4
+    },
+    "seconds": [
+      {
+        "from": 90,
+        "to": 150
+      },
+      {
+        "from": 180,
+        "to": 260
+      },
+      {
+        "from": 90,
+        "to": 120
+      }
+    ],
+    "steps": [
+      {
+        "deploy": "DISHPATCH_DB_HOST",
+        "value": {
+          "oneOf": ["postgers", "postgres-old", "database"]
+        },
+        "cause": 0
+      }
+    ]
+  },
+  "lost-couriers": {
+    "set": "holdout",
+    "factor": {
+      "from": 0.8,
+      "to": 1.4
+    },
+    "seconds": [
+      {
+        "from": 90,
+        "to": 150
+      },
+      {
+        "from": 210,
+        "to": 280
+      },
+      {
+        "from": 90,
+        "to": 120
+      }
+    ],
+    "steps": [
+      {
+        "fault": "dispatch.stuck",
+        "cause": 0
+      }
+    ]
+  },
+  "restless-connections": {
+    "set": "dev",
+    "factor": {
+      "from": 0.8,
+      "to": 1.4
+    },
+    "seconds": [
+      {
+        "from": 90,
+        "to": 150
+      },
+      {
+        "from": 180,
+        "to": 260
+      },
+      {
+        "from": 90,
+        "to": 120
+      }
+    ],
+    "steps": [
+      {
+        "fault": "signalr.drop",
+        "settings": {
+          "share": {
+            "from": 0.4,
+            "to": 0.8
+          },
+          "perMinute": {
+            "from": 5,
+            "to": 10
+          }
+        },
+        "cause": 0
+      }
+    ]
+  },
+  "slow-kitchen": {
+    "set": "dev",
+    "factor": {
+      "from": 0.8,
+      "to": 1.4
+    },
+    "seconds": [
+      {
+        "from": 90,
+        "to": 150
+      },
+      {
+        "from": 210,
+        "to": 280
+      },
+      {
+        "from": 90,
+        "to": 120
+      }
+    ],
+    "steps": [
+      {
+        "fault": "kitchen.slow",
+        "settings": {
+          "delayMs": {
+            "from": 17000,
+            "to": 24000
+          }
+        },
+        "cause": 0
+      }
+    ]
+  },
+  "poisoned-dish": {
+    "set": "holdout",
+    "factor": {
+      "from": 0.8,
+      "to": 1.4
+    },
+    "seconds": [
+      {
+        "from": 90,
+        "to": 150
+      },
+      {
+        "from": 230,
+        "to": 290
+      },
+      {
+        "from": 90,
+        "to": 120
+      }
+    ],
+    "dish": "4992d0d1-7215-8690-80dc-919688f1bd75",
+    "steps": [
+      {
+        "fault": "kitchen.poison",
+        "settings": {
+          "dishId": "4992d0d1-7215-8690-80dc-919688f1bd75"
+        },
+        "cause": 0
+      }
+    ]
+  },
+  "memory-leak": {
+    "set": "dev",
+    "factor": {
+      "from": 0.8,
+      "to": 1.4
+    },
+    "seconds": [
+      {
+        "from": 90,
+        "to": 150
+      },
+      {
+        "from": 210,
+        "to": 280
+      },
+      {
+        "from": 90,
+        "to": 120
+      }
+    ],
+    "steps": [
+      {
+        "fault": "memory.leak",
+        "settings": {
+          "perMinute": {
+            "from": 170,
+            "to": 260
+          }
+        },
+        "cause": 0
+      }
+    ]
+  },
+  "bad-deploy-takes-messages": {
+    "set": "dev",
+    "factor": {
+      "from": 0.9,
+      "to": 1.4
+    },
+    "seconds": [
+      {
+        "from": 90,
+        "to": 150
+      },
+      {
+        "from": 210,
+        "to": 280
+      },
+      {
+        "from": 90,
+        "to": 120
+      }
+    ],
+    "steps": [
+      {
+        "fault": "consumer.ignores-readiness"
+      },
+      {
+        "fault": "consumer.no-backoff"
+      },
+      {
+        "deploy": "DISHPATCH_DB_HOST",
+        "value": {
+          "oneOf": ["postgers", "postgres-old", "database"]
+        },
+        "cause": 0
+      }
+    ]
+  },
+  "slow-list-empty-pool": {
+    "set": "dev",
+    "factor": {
+      "from": 0.9,
+      "to": 1.4
+    },
+    "seconds": [
+      {
+        "from": 90,
+        "to": 150
+      },
+      {
+        "from": 200,
+        "to": 270
+      },
+      {
+        "from": 90,
+        "to": 120
+      }
+    ],
+    "steps": [
+      {
+        "fault": "db.slow-query",
+        "settings": {
+          "delayMs": {
+            "from": 4500,
+            "to": 7000
+          }
+        },
+        "cause": 0
+      }
+    ]
+  },
+  "leaking-pool-cascade": {
+    "set": "dev",
+    "factor": {
+      "from": 0.8,
+      "to": 1.4
+    },
+    "seconds": [
+      {
+        "from": 90,
+        "to": 150
+      },
+      {
+        "from": 210,
+        "to": 280
+      },
+      {
+        "from": 90,
+        "to": 120
+      }
+    ],
+    "steps": [
+      {
+        "fault": "db.pool-leak",
+        "settings": {
+          "perMinute": {
+            "from": 25,
+            "to": 60
+          }
+        },
+        "cause": 0
+      }
+    ]
+  },
+  "impatient-consumer": {
+    "set": "holdout",
+    "factor": {
+      "from": 0.8,
+      "to": 1.4
+    },
+    "seconds": [
+      {
+        "from": 90,
+        "to": 150
+      },
+      {
+        "from": 210,
+        "to": 280
+      },
+      {
+        "from": 90,
+        "to": 120
+      }
+    ],
+    "steps": [
+      {
+        "fault": "consumer.no-backoff"
+      },
+      {
+        "fault": "consumer.ignores-readiness"
+      },
+      {
+        "fault": "db.pool-leak",
+        "settings": {
+          "perMinute": {
+            "from": 25,
+            "to": 60
+          }
+        },
+        "cause": 0
+      }
+    ]
+  },
+  "two-faults": {
+    "set": "dev",
+    "factor": {
+      "from": 0.8,
+      "to": 1.4
+    },
+    "seconds": [
+      {
+        "from": 90,
+        "to": 150
+      },
+      {
+        "from": 230,
+        "to": 290
+      },
+      {
+        "from": 90,
+        "to": 120
+      }
+    ],
+    "steps": [
+      {
+        "fault": "payment.errors",
+        "settings": {
+          "share": {
+            "from": 0.4,
+            "to": 0.7
+          }
+        },
+        "cause": 0
+      },
+      {
+        "wait": {
+          "from": 0,
+          "to": 25
+        }
+      },
+      {
+        "fault": "dispatch.stuck",
+        "cause": 1
+      }
+    ]
+  },
+  "innocent-deploy": {
+    "set": "dev",
+    "factor": {
+      "from": 0.8,
+      "to": 1.4
+    },
+    "seconds": [
+      {
+        "from": 90,
+        "to": 150
+      },
+      {
+        "from": 230,
+        "to": 290
+      },
+      {
+        "from": 90,
+        "to": 120
+      }
+    ],
+    "steps": [
+      {
+        "deploy": "DISHPATCH_CACHE_MENU_SECONDS",
+        "value": {
+          "oneOf": ["90", "120", "180"]
+        }
+      },
+      {
+        "wait": {
+          "from": 20,
+          "to": 45
+        }
+      },
+      {
+        "fault": "payment.latency",
+        "settings": {
+          "delayMs": {
+            "from": 7000,
+            "to": 10000
+          }
+        },
+        "cause": 0
+      }
+    ]
+  },
+  "busy-but-healthy": {
+    "set": "dev",
+    "profile": "rush",
+    "factor": {
+      "from": 0.8,
+      "to": 1
+    },
+    "seconds": [
+      {
+        "from": 180,
+        "to": 225
+      },
+      {
+        "from": 200,
+        "to": 240
+      },
+      {
+        "from": 90,
+        "to": 115
+      }
+    ],
+    "steps": []
+  }
+}

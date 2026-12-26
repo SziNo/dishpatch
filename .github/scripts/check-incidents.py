@@ -4,6 +4,7 @@
 - docs/incidents/truth.json has an entry for every scenario file, and the other way round.
 - Every alert in it is a rule of apps/alerts/rules.yaml, and every rule has its runbook.
 - No runbook gives the answer away: whoever investigates may read them.
+- dataset/scenarios.json runs each scenario, about a quarter of them is the holdout set, and the sample gives nothing away.
 
     python3 .github/scripts/check-incidents.py
 """
@@ -32,6 +33,21 @@ def main() -> int:
     problems += [f"runbooks/{name}.md: gives the answer away with \"{word}\"" for name, text in runbooks.items() for word in secrets if word in text]
     if len(secrets) < 12:
         problems.append("the names of the faults were not found in FaultCatalog.cs")
+
+    sys.path.insert(0, str(ROOT / "dataset"))
+    import export  # it needs the standard library only
+
+    runs = json.loads((ROOT / "dataset/scenarios.json").read_text())
+    problems += [f"{name}: not in both of truth.json and dataset/scenarios.json" for name in runs.keys() ^ truth.keys()]
+    problems += [f"{name}: the steps of dataset/scenarios.json do not name each cause of truth.json once" for name, run in runs.items()
+                 if name in truth and sorted(step["cause"] for step in run["steps"] if "cause" in step) != list(range(len(truth[name]["causes"])))]
+    held = [name for name, run in runs.items() if run["set"] == "holdout"]
+    if {run["set"] for run in runs.values()} != {"dev", "holdout"} or not 0.2 <= len(held) / len(runs) <= 0.33:
+        problems.append(f"{len(held)} of {len(runs)} scenarios are in the holdout set, and it should be a quarter")
+    samples = [path for path in (ROOT / "dataset/sample").glob("incident-*") if path.is_dir()]
+    problems += [f"dataset/sample/{path.name}/{problem}" for path in samples for problem in export.check(path)]
+    if not samples:
+        problems.append("dataset/sample has no incident")
 
     print("\n".join(problems) or f"OK: {len(files)} scenarios, {len(rules)} alert rules with their runbooks")
     return 1 if problems else 0

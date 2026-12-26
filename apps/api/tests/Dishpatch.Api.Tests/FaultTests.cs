@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using System.Text;
 
 namespace Dishpatch.Api.Tests;
 
@@ -46,6 +47,53 @@ public sealed class FaultTests(ApiFixture fixture, DemoDatabase demo) : OrderTes
         Task<double> Hits() => api.Metric("dishpatch_cache_operations_total", "result=\"hit\"");
         Task<double> Misses() => api.Metric("dishpatch_cache_operations_total", "result=\"miss\"");
         async Task<double> Cpu() => await api.Metric("dotnet_process_cpu_time_seconds_total", "cpu_mode=\"user\"");
+    }
+
+    /// <summary>What an AI reads must not say that the slowness is made: neither the traces nor the logs of a failed try.</summary>
+    [Fact]
+    public async Task A_slow_query_does_not_say_that_it_sleeps()
+    {
+        using var collector = new HttpListener();
+        var url = $"http://127.0.0.1:{ServiceProcess.FreePort()}/";
+        collector.Prefixes.Add(url);
+        collector.Start();
+        var received = new StringBuilder();
+        var receiving = Receive();
+
+        await using (var api = await Serve(("OTEL_EXPORTER_OTLP_ENDPOINT", url), ("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf"), ("DISHPATCH_DB_MAX_POOL_SIZE", "1")))
+        {
+            await _faults.Switch(api, "db.slow-query", """, "delayMs": 8000""");
+            var answers = await Task.WhenAll(Status(api.Http, "/api/restaurants"), Status(api.Http, "/api/restaurants"));
+            Assert.Equal([HttpStatusCode.OK, HttpStatusCode.InternalServerError], answers.Order()); // one connection for two
+            Assert.Equal(0, await api.Terminate()); // sends the last spans
+            Assert.Contains("NpgsqlException", api.Output, StringComparison.Ordinal);
+            Assert.DoesNotContain("pg_sleep", api.Output, StringComparison.Ordinal);
+            Assert.DoesNotContain(api.Output.Split('\n'), line =>
+                line.Contains("Fault", StringComparison.Ordinal) && !line.Contains("\"logger\":\"Dishpatch.Shared.Faults.FaultSwitch\"", StringComparison.Ordinal));
+        }
+
+        collector.Stop();
+        await receiving;
+        Assert.Contains("ORDER BY r.name, r.id, h.id", received.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("pg_sleep", received.ToString(), StringComparison.Ordinal);
+
+        async Task Receive()
+        {
+            try
+            {
+                while (true)
+                {
+                    var call = await collector.GetContextAsync();
+                    using var body = new StreamReader(call.Request.InputStream, Encoding.Latin1);
+                    received.Append(await body.ReadToEndAsync(Cancel));
+                    call.Response.Close();
+                }
+            }
+            catch (Exception exception) when (exception is HttpListenerException or ObjectDisposedException)
+            {
+                // Stopped.
+            }
+        }
     }
 
     [Fact]
