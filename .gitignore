@@ -42,3 +42,6 @@ secrets/
 .terraform/
 kubeconfig
 *.kubeconfig
+
+# Python
+__pycache__/
