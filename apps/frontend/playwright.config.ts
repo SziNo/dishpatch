@@ -12,6 +12,8 @@ export default defineConfig({
     actionTimeout: 10_000,
     baseURL: "http://localhost:5173",
     screenshot: "only-on-failure",
+    // On a developer's machine the tests would keep the graphics card busy for nothing.
+    launchOptions: { args: process.env["CI"] ? [] : ["--disable-gpu"] },
   },
   projects: [{ name: "desktop", use: devices["Desktop Chrome"] }],
   webServer: {
