@@ -3,6 +3,7 @@
 
 - docs/incidents/truth.json has an entry for every scenario file, and the other way round.
 - Every alert in it is a rule of apps/alerts/rules.yaml, and every rule has its runbook.
+- docs/incidents/platform/ has the scenarios that only the platform can run: the same for its files and its truth.json.
 - No runbook gives the answer away: whoever investigates may read them.
 - dataset/scenarios.json runs each scenario, about a quarter of them is the holdout set, and the sample gives nothing away.
 
@@ -24,9 +25,15 @@ def main() -> int:
     catalog = (ROOT / "apps/shared/src/Dishpatch.Shared/Faults/FaultCatalog.cs").read_text()
     secrets = [*re.findall(r'const string \w+ = "([a-z]+\.[a-z-]+)"', catalog), "dishpatch_faults", "docs/incidents"]
 
-    problems = [f"{name}: a file without truth, or truth without a file" for name in files ^ truth.keys()]
+    platform = json.loads((ROOT / "docs/incidents/platform/truth.json").read_text())
+    platform_files = {path.stem for path in (ROOT / "docs/incidents/platform").glob("*.md")} - {"README"}
+
+    problems = [f"{name}: a file without truth, or truth without a file" for name in files ^ truth.keys() | platform_files ^ platform.keys()]
     problems += [f"{name}.md: a rule without a runbook, or a runbook without a rule" for name in rules ^ (runbooks.keys() - {"README"})]
-    for name, scenario in truth.items():
+    every = {**truth, **platform}
+    if len(every) != len(truth) + len(platform):
+        problems.append("two scenarios have the same name")
+    for name, scenario in every.items():
         problems += [f"{name}: there is no rule {alert['alert']}" for alert in scenario["alerts"] if alert["alert"] not in rules]
         problems += [f"{name}: {alert['alert']} is neither a cause nor a symptom" for alert in scenario["alerts"]
                      if alert["role"] not in ("cause", "symptom")]
@@ -42,7 +49,7 @@ def main() -> int:
     problems += [f"{name}: the steps of dataset/scenarios.json do not name each cause of truth.json once" for name, run in runs.items()
                  if name in truth and sorted(step["cause"] for step in run["steps"] if "cause" in step) != list(range(len(truth[name]["causes"])))]
     words = json.loads((ROOT / "dataset/diagnosis.schema.json").read_text())["properties"]["causes"]["items"]["properties"]
-    problems += [f"{name}: a cause with a service, category or action that no diagnosis can name" for name, scenario in truth.items() for cause in scenario["causes"]
+    problems += [f"{name}: a cause with a service, category or action that no diagnosis can name" for name, scenario in every.items() for cause in scenario["causes"]
                  if cause["service"] not in words["service"]["enum"] or cause["category"] not in words["category"]["enum"]
                  or not cause["actions"] or not set(cause["actions"]) <= set(words["action"]["enum"])]
     answers = {"service": words["service"]["enum"], "action": words["action"]["enum"], "verdict": ["no_incident"]}
@@ -59,7 +66,7 @@ def main() -> int:
     if not samples:
         problems.append("dataset/sample has no incident")
 
-    print("\n".join(problems) or f"OK: {len(files)} scenarios, {len(rules)} alert rules with their runbooks")
+    print("\n".join(problems) or f"OK: {len(files)} scenarios and {len(platform)} for the platform, {len(rules)} alert rules with their runbooks")
     return 1 if problems else 0
 
 
