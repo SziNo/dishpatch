@@ -89,21 +89,22 @@ file; each takes its own faults from it:
 }
 ```
 
-| Fault                   | Service                          | Settings (default)             | What happens                                                   |
-| ----------------------- | -------------------------------- | ------------------------------ | -------------------------------------------------------------- |
-| `payment.latency`       | `payment-provider`               | `share` (1), `delayMs` (8000)  | answers come late                                              |
-| `payment.errors`        | `payment-provider`               | `share` (1)                    | answers are a 500                                              |
-| `payment.down`          | `payment-provider`               |                                | the connection breaks without an answer                        |
-| `db.slow-query`         | `api`                            | `share` (1), `delayMs` (5000)  | the restaurant list holds a connection in a slow query         |
-| `db.pool-leak`          | `api`                            | `perMinute` (30)               | connections are taken from the pool and not given back         |
-| `cache.disabled`        | `api`                            |                                | menus always come from the database                            |
-| `memory.leak`           | any, `service` (`dishpatch-api`) | `perMinute` (60)               | so many megabytes more in each minute                          |
-| `cpu.burn`              | `api`                            | `share` (1), `delayMs` (200)   | a request keeps a processor busy                               |
-| `threadpool.starvation` | `api`                            | `share` (1), `delayMs` (2000)  | a request blocks its thread and does nothing                   |
-| `signalr.drop`          | `api`                            | `share` (0.5), `perMinute` (6) | so many times a minute, a share of the live connections is cut |
-| `kitchen.poison`        | `kitchen-worker`                 | `dishId` (required)            | an order with this dish fails until it is a dead letter        |
-| `kitchen.slow`          | `kitchen-worker`                 | `share` (1), `delayMs` (20000) | a message takes long                                           |
-| `dispatch.stuck`        | `dispatch-worker`                |                                | couriers on the way never arrive                               |
+| Fault                        | Service                                        | Settings (default)             | What happens                                                   |
+| ---------------------------- | ---------------------------------------------- | ------------------------------ | -------------------------------------------------------------- |
+| `payment.latency`            | `payment-provider`                             | `share` (1), `delayMs` (8000)  | answers come late                                              |
+| `payment.errors`             | `payment-provider`                             | `share` (1)                    | answers are a 500                                              |
+| `payment.down`               | `payment-provider`                             |                                | the connection breaks without an answer                        |
+| `db.slow-query`              | `api`                                          | `share` (1), `delayMs` (5000)  | the restaurant list holds a connection in a slow query         |
+| `db.pool-leak`               | `api`                                          | `perMinute` (30)               | connections are taken from the pool and not given back         |
+| `cache.disabled`             | `api`                                          |                                | menus always come from the database                            |
+| `memory.leak`                | any, `service` (`dishpatch-api`)               | `perMinute` (60)               | so many megabytes more in each minute                          |
+| `cpu.burn`                   | `api`                                          | `share` (1), `delayMs` (200)   | a request keeps a processor busy                               |
+| `threadpool.starvation`      | `api`                                          | `share` (1), `delayMs` (2000)  | a request blocks its thread and does nothing                   |
+| `signalr.drop`               | `api`                                          | `share` (0.5), `perMinute` (6) | so many times a minute, a share of the live connections is cut |
+| `consumer.ignores-readiness` | `api` or a worker, `service` (`dishpatch-api`) |                                | a copy that is not ready takes messages all the same           |
+| `kitchen.poison`             | `kitchen-worker`                               | `dishId` (required)            | an order with this dish fails until it is a dead letter        |
+| `kitchen.slow`               | `kitchen-worker`                               | `share` (1), `delayMs` (20000) | a message takes long                                           |
+| `dispatch.stuck`             | `dispatch-worker`                              |                                | couriers on the way never arrive                               |
 
 - `share` is more than 0 and at most 1; `delayMs` is from 1 to 25000; `perMinute` is from 1 to 6000.
 - The file is read every two seconds. When a fault goes off, what it held (memory, connections) is given back.
@@ -129,6 +130,8 @@ file; each takes its own faults from it:
   Every copy of the service runs a relay that sends the rows and marks them. Sent rows are deleted after a day.
 - **Receiving:** two loops, up to ten messages each. A message is deleted after it was handled. After a failure it comes back after
   5, 10, 20 and 40 seconds, and the fifth failure sends it to the dead-letter queue.
+- **Readiness:** a copy whose `/readyz` fails takes no messages, and goes on when it is ready again. It looks once a second. A receive that is
+  already running (5 seconds at most) is not cut off, so a few messages can still fail in the first moments of an outage.
 - **The trace** goes along in the attribute `traceparent`, through the outbox too, so one order is one trace.
 - **SIGTERM:** the running receive ends by itself (5 seconds at most), and what it brought is handled.
 
@@ -154,7 +157,8 @@ dead-letter queues.
 | `dishpatch_message_wait_seconds` (histogram)     | `queue`                                  | from the sending to the first attempt                                            |
 | `dishpatch_queue_messages`                       | `queue`, `state`: `visible`, `in_flight` | the depth of the queue the service reads; its dead-letter queue is `<queue>-dlq` |
 | `dishpatch_queue_oldest_age_seconds`             | `queue`                                  | the age of the oldest waiting message at most: an estimate                       |
+| `dishpatch_queue_paused`                         | `queue`                                  | 1 while this copy takes no messages because it is not ready                      |
 | `dishpatch_outbox_messages`                      |                                          | rows that are not sent yet                                                       |
 | `dishpatch_outbox_oldest_age_seconds`            |                                          | the age of the oldest of them                                                    |
 
-The last four describe something shared, so every copy reports the same number: use `max`, not `sum`.
+The depths, the ages and the outbox describe something shared, so every copy reports the same number: use `max`, not `sum`.

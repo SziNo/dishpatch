@@ -26,7 +26,7 @@ or longer.
 
 ## Readiness
 
-`/readyz` needs the database and the dispatch queue.
+`/readyz` needs the database and the dispatch queue. While it fails, the worker takes no messages.
 
 ## Test
 

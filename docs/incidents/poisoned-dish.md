@@ -11,10 +11,11 @@
 
   ```bash
   dish=4992d0d1-7215-8690-80dc-919688f1bd75
-  scripts/incident.py kitchen.poison "{\"dishId\":\"$dish\"}" --dish $dish --seconds 30 180 45
+  scripts/incident.py kitchen.poison:"{\"dishId\":\"$dish\"}" --dish $dish --seconds 30 180 45
   ```
 
-  The fault needs three minutes here: a message becomes a dead letter after five tries, 30 seconds apart.
+  The fault needs three minutes here: a message becomes a dead letter after five tries, and the waits between them are 5, 10, 20
+  and 40 seconds.
 
 ## Symptoms
 
@@ -48,7 +49,7 @@
 ## The real cause, and the chain
 
 1. The kitchen's code fails for one dish, always.
-2. The message comes back after 30 seconds and fails again. After the fifth time it goes to the dead letters.
+2. The message comes back after 5 seconds, then 10, 20 and 40, and fails each time. After the fifth time it goes to the dead letters.
 3. The customer has paid, and nobody will ever cook. The API does not know: for it the order is "paid".
 
 ## Diagnosis

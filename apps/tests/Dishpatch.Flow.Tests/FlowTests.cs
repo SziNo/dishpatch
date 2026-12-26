@@ -108,6 +108,19 @@ public sealed class FlowTests(DemoDatabase demo) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_bad_version_next_to_the_good_one_takes_no_status_messages()
+    {
+        await Task.WhenAll(Kitchen(), Dispatch());
+        var bad = await Api(databaseHost: "no-such-host.invalid");
+        await Eventually.True(async () => await bad.Metric("dishpatch_queue_paused", "queue=\"status\"") == 1);
+
+        var orders = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => Order()));
+
+        await Task.WhenAll(orders.Select(order => Reaches(order.Customer, order.Order, "Delivered")));
+        Assert.DoesNotContain("attempt 1", bad.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task An_admin_sees_the_orders_and_the_queues_of_workers_that_are_down()
     {
         await Order(); // no kitchen is running
@@ -237,9 +250,10 @@ public sealed class FlowTests(DemoDatabase demo) : IAsyncLifetime
         return response.StatusCode == HttpStatusCode.Accepted ? default : await response.Content.ReadFromJsonAsync<JsonElement>(Cancel);
     }
 
-    private Task<ServiceProcess> Api()
+    private Task<ServiceProcess> Api(string? databaseHost = null)
     {
         var settings = TestIssuer.Settings(_issuer.Url, demo.Database.Settings("DISHPATCH_DB_PASSWORD", "dishpatch_api"));
+        settings["DISHPATCH_DB_HOST"] = databaseHost ?? settings["DISHPATCH_DB_HOST"];
         settings["DISHPATCH_PAYMENT_URL"] = _payments.Url;
         settings["DISHPATCH_CACHE_PORT"] = $"{_valkey.GetMappedPublicPort(6379)}";
         return Start(Repository.Api, settings, "kitchen", "dispatch", "status");

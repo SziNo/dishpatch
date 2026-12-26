@@ -26,7 +26,8 @@ Work in progress, built phase by phase. Each phase is one or two pull requests.
 | A8    | frontend: live tracking, the order board, the admin area                      | done        |
 | A9a   | fault injection in every service                                              | done        |
 | A9b   | the load generator, the first incident scenarios                              | done        |
-| A10   | the full local stack with observability, the complete CI, measurements        | not started |
+| A10a  | a copy that is not ready takes no messages; the Dependabot alerts             | done        |
+| A10b  | the full local stack with observability, the complete CI, measurements        | not started |
 | A11   | the incident catalog, the runbooks, the "Before the platform" list            | not started |
 
 ## Stack

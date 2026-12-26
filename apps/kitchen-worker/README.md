@@ -31,8 +31,8 @@ up to 20 % shorter or longer.
 
 ## Readiness
 
-`/readyz` needs the database and the kitchen queue. No request ever goes to a worker, so this only stops a rollout with wrong
-settings.
+`/readyz` needs the database and the kitchen queue. No request ever goes to a worker, but this stops a rollout with wrong
+settings, and while it fails the worker takes no messages.
 
 ## Test
 

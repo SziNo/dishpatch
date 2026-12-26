@@ -172,6 +172,8 @@ the database hangs. The identity provider is not part of it: when it is away, th
 Neither is Valkey: the menus come from the database then. Nor
 is the payment provider: without it everything but the checkout works. Nor is SQS: orders wait in the outbox until it is back.
 
+While `/readyz` fails, this copy takes no status messages either: the healthy copies get them.
+
 ## Run and test
 
 From `apps/`, with the .NET SDK named in `global.json`:

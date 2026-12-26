@@ -12,6 +12,7 @@ public static class FaultCatalog
     public const string MemoryLeak = "memory.leak";
     public const string CpuBurn = "cpu.burn";
     public const string ThreadPoolStarvation = "threadpool.starvation";
+    public const string ConsumerIgnoresReadiness = "consumer.ignores-readiness";
     public const string KitchenPoison = "kitchen.poison";
     public const string KitchenSlow = "kitchen.slow";
     public const string DispatchStuck = "dispatch.stuck";
@@ -33,18 +34,18 @@ public static class FaultCatalog
         [SlowQuery] = new(Api, new() { Share = 1, DelayMs = 5000 }),
         [PoolLeak] = new(Api, new() { PerMinute = 30 }),
         [CacheDisabled] = new(Api, new()),
-        [MemoryLeak] = new(Api, new() { PerMinute = 60, Service = Api }),
+        [MemoryLeak] = new(Api, new() { PerMinute = 60, Service = Api }, [Api, Payment, Kitchen, Dispatch]),
         [CpuBurn] = new(Api, new() { Share = 1, DelayMs = 200 }),
         [ThreadPoolStarvation] = new(Api, new() { Share = 1, DelayMs = 2000 }),
+        [ConsumerIgnoresReadiness] = new(Api, new() { Service = Api }, [Api, Kitchen, Dispatch]),
         [KitchenPoison] = new(Kitchen, new() { DishId = Guid.Empty }),
         [KitchenSlow] = new(Kitchen, new() { Share = 1, DelayMs = 20_000 }),
         [DispatchStuck] = new(Dispatch, new()),
         [SignalRDrop] = new(Api, new() { Share = 0.5, PerMinute = 6 }),
     };
 
-    internal static readonly string[] Services = [Api, Payment, Kitchen, Dispatch];
-
-    internal sealed record Entry(string Service, Fault Defaults);
+    /// <param name="Services">For a fault that can be in more than one service: where its setting "service" can put it.</param>
+    internal sealed record Entry(string Service, Fault Defaults, string[]? Services = null);
 }
 
 /// <summary>One fault that is switched on. A setting that the fault does not have is null.</summary>
@@ -61,7 +62,7 @@ public sealed record Fault
     /// <summary>The dish that a kitchen cannot cook.</summary>
     public Guid? DishId { get; init; }
 
-    /// <summary>For the one fault that every service can have.</summary>
+    /// <summary>For a fault that more than one service can have.</summary>
     public string? Service { get; init; }
 
     public TimeSpan Delay => TimeSpan.FromMilliseconds(DelayMs ?? 0);

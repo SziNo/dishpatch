@@ -700,3 +700,36 @@ There are five demo customers, and each has one cart. Two users with the same cu
 checkout would answer with a conflict: an error of the test, not of the system.
 
 </details>
+
+## A10a: a copy that is not ready takes no messages
+
+1. The database is away for ten minutes. What happened to the messages before this change, and what happens now?
+
+<details>
+<summary>Answer</summary>
+
+Before: each message failed five times within about 75 seconds and became a dead letter, although nothing was wrong with it. Now the
+consumers stop, the messages wait in the queue, and everything goes on when the database is back.
+
+</details>
+
+2. `dishpatch_queue_paused` is 1 in one of three pods. Is that an emergency?
+
+<details>
+<summary>Answer</summary>
+
+No: the other two take the messages. It becomes one when all of them are paused, because then the queue grows.
+
+**The trap:** the pod is alive and `/healthz` answers 200, so "the worker runs" says nothing here.
+
+</details>
+
+3. Dependabot reports `minimatch`, but the site is not in danger. Why is it worth repairing?
+
+<details>
+<summary>Answer</summary>
+
+It runs only on developers' machines and in the CI, with patterns that we write ourselves. But an open list of "harmless" alerts hides the
+next one that is not harmless.
+
+</details>
