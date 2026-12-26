@@ -1,5 +1,7 @@
 # Alert rules
 
+`slo-rules.yaml` is made by Sloth out of [`catalog/slos.yaml`](../catalog/README.md). It has no alerts. The rest of this page is about `rules.yaml`.
+
 `rules.yaml` is an ordinary Prometheus rule file. The platform can put its `groups` into a `PrometheusRule`. The limits fit the local stack
 and are only a start: the platform measures its own.
 

@@ -41,6 +41,19 @@ in_tempo() {
     jq -r '[.batches[].resource.attributes[] | select(.key == "service.name").value.stringValue] | unique | join(" ")')" == "$all" ]] && echo yes
 }
 until_there in_tempo || failed "the trace in Tempo"
+
+# Who calls whom: the pairs of services in the trace of this order must be the calls of the service catalog.
+calls=$(jq -r '[.services[] | .name as $from | .calls[] | "\($from) \(.to)"] | sort | join("\n")' "$here/../catalog/services.json")
+in_trace() {
+  curl -fsS --max-time 5 "http://127.0.0.1:3200/api/traces/$trace" | jq -r '
+    [.batches[] | (.resource.attributes[] | select(.key == "service.name").value.stringValue) as $service
+      | .scopeSpans[].spans[] | {id: .spanId, parent: .parentSpanId, service: $service}] as $spans
+    | ($spans | map({(.id): .service}) | add) as $of
+    | [$spans[] | select(.parent and $of[.parent] and $of[.parent] != .service) | "\($of[.parent]) \(.service)"] | unique | join("\n")'
+}
+as_in_the_catalog() { [[ "$(in_trace)" == "$calls" ]] && echo yes; }
+until_there as_in_the_catalog || { diff <(echo "$calls") <(in_trace); failed "the calls of the service catalog"; }
+echo "PASS  Tempo: the services call each other as catalog/services.json says"
 echo "PASS  Tempo: one trace with spans of $all"
 
 in_loki() {

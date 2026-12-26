@@ -2,7 +2,7 @@
 global:
   scrape_interval: 5s
   evaluation_interval: 5s
-rule_files: [/alerts/rules.yaml]
+rule_files: [/alerts/rules.yaml, /alerts/slo-rules.yaml]
 scrape_configs:
   # Looked up again and again, because a container that starts again can get another address.
   # dishpatch-new-version is the second API of a deploy (scripts/incident.py); most of the time it does not exist.

@@ -209,3 +209,10 @@ wrong.
 - **Corrected in B3's work:** the scorer mixed alerts of the same name.
 - **Went wrong in the CI:** two checks. The causes, the measurement and the decision are in the notes. The compose check hid its own error, so its cause stays a likely one.
 - **Corrected by Szino:** I repeated the flow tests five at a time for many minutes, and the machine suffered. And I hunted a hang that was not the CI's problem. `CLAUDE.md` has a limit for repeats now.
+
+## B5: the service catalog and the SLOs
+
+- **Decided by Szino:** Sloth and not OpenSLO, after another look at its support.
+- **Done alone:** the goals. They are proposals and come from no measurement over weeks.
+- **Went wrong:** I wrote into the notes that the compose check had passed before it had run. It then found that Prometheus had loaded six of the nine SLOs.
+- **Unsure:** nobody has run Sloth's operator with these files. Only the made rules were loaded into a Prometheus.
