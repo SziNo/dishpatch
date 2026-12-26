@@ -207,3 +207,5 @@ wrong.
 - **Done alone:** the numbers of the day, the settings `rampSeconds` and `periodSeconds`, which new scenarios are in the holdout set.
 - **Went wrong:** the first period of the flapping provider was too short, and its alerts never stopped. Measured again.
 - **Corrected in B3's work:** the scorer mixed alerts of the same name.
+- **Went wrong in the CI:** two checks. The causes, the measurement and the decision are in the notes. The compose check hid its own error, so its cause stays a likely one.
+- **Corrected by Szino:** I repeated the flow tests five at a time for many minutes, and the machine suffered. And I hunted a hang that was not the CI's problem. `CLAUDE.md` has a limit for repeats now.

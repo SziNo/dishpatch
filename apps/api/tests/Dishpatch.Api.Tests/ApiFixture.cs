@@ -48,7 +48,8 @@ public sealed class ApiFixture(DemoDatabase demo) : IAsyncLifetime
     internal static IContainer CreateValkey() => new ContainerBuilder(Repository.Image("valkey"))
         .WithCommand("valkey-server", "--requirepass", ValkeyPassword, "--save", "")
         .WithPortBinding(6379, assignRandomHostPort: true)
-        .WithWaitStrategy(Wait.ForUnixContainer().UntilMessageIsLogged("Ready to accept connections"))
+        // Not its log line: Testcontainers misses it now and then, and would wait for it for ever.
+        .WithWaitStrategy(Wait.ForUnixContainer().UntilInternalTcpPortIsAvailable(6379, wait => wait.WithTimeout(TimeSpan.FromMinutes(1))))
         .Build();
 
     internal string DemoToken(string userName, params string[] groups) => Issuer.Token(DemoData.SubjectOf(userName), groups);

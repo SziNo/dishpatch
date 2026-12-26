@@ -21,6 +21,8 @@ This replaces the "wait for my OK before every phase" and "stop after every phas
 - **Never hand the turn back while a measurement or a long command runs in the background**: nothing wakes the session up when it
   ends. Wait in the same turn (look at its state every few minutes, with `sleep` in between), then go on. Stop only when the
   decision is Szino's, or at the end of a phase if Szino asked for that.
+- **Repeating a test to find a rare failure always has a limit and pauses:** at most 15 runs or 20 minutes, whichever comes first, 20 seconds of rest between two runs, and never
+  more than one at a time. No failure in these runs after the repair is proof enough. The number of runs goes into the notes.
 - **End of a phase:**
   1. every check has run, each exit code is 0, and "all green" is stated;
   2. the docs are updated;
@@ -57,6 +59,11 @@ This replaces the "wait for my OK before every phase" and "stop after every phas
 | Markdown and YAML | `npx --yes prettier@3 --check`                                                                    |
 | repository        | gitleaks over the whole history, `apps/` self-contained                                           |
 
+- **On Szino's own machine the checks go easy on the CPU** (the CI stays as it is):
+  - one step after the other, never at the same time: build, tests, images, each Compose start;
+  - one test project at a time: `dotnet test --max-parallel-test-modules 1`;
+  - the build and test programs get 6 of the 16 cores (`taskset --cpu-list 0-5`);
+  - the check scripts add `apps/compose.limits.yaml` when `CI` is not set (Keycloak: 2 cores). Slower is fine.
 - **Never pipe a check's output without `set -o pipefail`** (or save the exit code first).
 - **Commit only after "all green"**: every check run, each exit code seen and stated as 0. A check that could not run
   is reported as "not run" with the reason, never as "passed".

@@ -9,6 +9,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 compose=(docker compose --project-name dishpatch-browser --file compose.yaml)
+[[ -n "${CI:-}" ]] || compose+=(--file compose.limits.yaml) # a developer's machine has other work too
 trap '"${compose[@]}" down --volumes --timeout 5 >/dev/null 2>&1 || true' EXIT
 failed() { "${compose[@]}" logs --no-color --tail 100; echo "FAIL  $1"; exit 1; }
 

@@ -8,6 +8,10 @@ set -euo pipefail
 
 here=$(dirname "$0")
 compose=(docker compose --project-name dishpatch-observed --file "$here/../compose.yaml" --file "$here/../compose.observability.yaml")
+if [[ -z "${CI:-}" ]]; then # a developer's machine has other work too
+  compose+=(--file "$here/../compose.limits.yaml")
+  export DISHPATCH_OBSERVABILITY_CPUS=2
+fi
 trap '"${compose[@]}" down --volumes --timeout 5 >/dev/null 2>&1 || true' EXIT
 failed() { "${compose[@]}" logs --no-color --tail 40; echo "FAIL  $1"; exit 1; }
 # Tries a command until it prints something else than an empty line.
