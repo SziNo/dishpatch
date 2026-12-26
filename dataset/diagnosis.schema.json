@@ -52,7 +52,8 @@
               "dishpatch-api",
               "dishpatch-payment-provider",
               "dishpatch-kitchen-worker",
-              "dishpatch-dispatch-worker"
+              "dishpatch-dispatch-worker",
+              "dishpatch-sales-report"
             ],
             "description": "Where the cause is, not where it is seen"
           },
@@ -95,6 +96,7 @@
               "contact_provider",
               "remove_bad_input",
               "redrive_dead_letters",
+              "stop_job",
               "none"
             ],
             "description": "The one step to do first"
@@ -126,7 +128,7 @@
           "role": {
             "type": "string",
             "enum": ["cause", "symptom"],
-            "description": "cause: the nearest to a real cause"
+            "description": "cause: the nearest to a real cause. There is none when the service behind it has no alert"
           }
         }
       }

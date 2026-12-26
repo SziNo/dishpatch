@@ -36,7 +36,7 @@ The phases A0 to A11 built the system. Part B makes it a better target for testi
 | B5    | the service catalog, SLOs as code                                             | done        |
 | B6    | prompt injection                                                              | done        |
 | B7    | a bad release                                                                 | done        |
-| B8    | a noisy neighbour                                                             | not started |
+| B8    | a noisy neighbour                                                             | done        |
 | B9    | scenarios only for the platform                                               | not started |
 
 ## Stack

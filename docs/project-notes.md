@@ -1596,3 +1596,49 @@ From `incident.py`:
 ```python
 """Another image for the API. There is one copy here, so nobody answers for some seconds; on the platform the old one stays until the new is ready."""
 ```
+
+## B8: a noisy neighbour
+
+**What:** a batch job, the `sales-report` command of the API's image, and the scenario `noisy-neighbour`: the job runs while the shop is open, and takes the database's processors away from it.
+
+### Decisions
+
+| Decision                                                             | Why                                                                                                    | Rejected                                                                                                                              |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| a real, useful program that runs at the wrong time                   | nothing is broken, and that is the point: no error, no deploy, no bad code                             | a fault such as "burn the processor": the AI would look for a defect                                                                  |
+| the shared thing is the database                                     | it is what all three services share, so one cause shows in all of them                                 | a neighbour on the same node: a local stack has no nodes; this fits B9                                                                |
+| a command of the API's image                                         | the image has the driver and the settings already; one image for each service                          | a new project with an image of its own, for one query                                                                                 |
+| the role `dishpatch_api`, in read-only transactions                  | the four roles stay four                                                                               | a role of its own: better on a real system, because it can get a limit of connections. **A question for Szino**, see the pull request |
+| a service of its own in the log, `dishpatch-sales-report`            | otherwise its lines would look like the API's                                                          |                                                                                                                                       |
+| it is in the service catalog as a `job`, and a diagnosis can name it | the right answer must be sayable                                                                       |                                                                                                                                       |
+| a new first step, `stop_job`                                         | "restart" would be wrong: it would begin again                                                         |                                                                                                                                       |
+| no alert is the cause                                                | the job has none. "The nearest one" would teach that the victim is guilty                              |                                                                                                                                       |
+| no metrics of the job, no exporter for the database                  | the traces and the log are enough to find it; on the platform the database's own metrics come from AWS | an exporter in the local stack: one more part, for one scenario                                                                       |
+| `dev`                                                                | 6 of 22 are held back                                                                                  |                                                                                                                                       |
+
+`stop_job` and the new service only add words to the format, so its number stays 1: every older diagnosis is still valid.
+
+### Results
+
+- One run of the dataset: 1 alert, after 80 seconds. The median database span of the kitchen worker went from 0.5 to 100 milliseconds, of the API from 0.4 to 5.8.
+- After the job was stopped, the spans were as short as before.
+- 20 and 36 readers gave the same p95 bucket for the checkout in short runs (up to 2.5 seconds).
+- The naive diagnosis gets -12 points: it blames the service of the only alert.
+- The report alone, one day with 2 readers and 90,000 orders: 261 queries in 2 seconds.
+
+### The code, with its comments
+
+From `SalesReport.cs`:
+
+```csharp
+/// <summary>A name of its own in the logs and in pg_stat_activity: it is not the API, it only shares its image.</summary>
+private const string ServiceName = "dishpatch-sales-report";
+
+Options = "-c default_transaction_read_only=on", // the role could write, the report must not
+```
+
+From `incident.py`:
+
+```python
+# Stopped and not killed: its last line goes to the log. The answer is empty when it had ended by itself, or never ran.
+```

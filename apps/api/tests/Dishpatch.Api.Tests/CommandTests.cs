@@ -31,6 +31,7 @@ public sealed class CommandTests(DemoDatabase demo)
 
     [Theory]
     [InlineData("migrate", "DISHPATCH_DB_OWNER_PASSWORD is not set")]
+    [InlineData("sales-report", "DISHPATCH_DB_PASSWORD is not set")]
     [InlineData("--", "DISHPATCH_DB_PASSWORD is not set")]
     [InlineData("--", "DISHPATCH_AUTH_ISSUER must be set")]
     [InlineData("--", "DISHPATCH_AUTH_AUDIENCE is not set")]
@@ -45,6 +46,46 @@ public sealed class CommandTests(DemoDatabase demo)
 
         Assert.Equal(1, result.ExitCode);
         Assert.Contains(message, result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_sales_report_counts_what_was_delivered()
+    {
+        await using var database = await TestDatabase.Start(Cancel);
+        Assert.Equal(0, (await database.RunSetup(Cancel)).ExitCode);
+        var owner = database.Settings("DISHPATCH_DB_OWNER_PASSWORD", "dishpatch_owner");
+        Assert.Equal(0, (await ServiceProcess.Run(Repository.Api, "migrate", owner, Cancel)).ExitCode);
+        Assert.Equal(0, (await ServiceProcess.Run(Repository.Api, "seed-demo", owner, Cancel)).ExitCode);
+        // Two dishes of one restaurant, bought together yesterday: 3 of the first for 10.00 each, 1 of the second.
+        var dishes = await database.Query("dishpatch_api", """
+            SELECT id::text FROM dishpatch.dishes
+            WHERE category_id = (SELECT category_id FROM dishpatch.dishes GROUP BY category_id HAVING count(*) > 1 ORDER BY category_id LIMIT 1)
+            ORDER BY id LIMIT 2
+            """, Cancel);
+        await database.Query("dishpatch_api", $"""
+            WITH placed AS (
+              INSERT INTO dishpatch.orders (id, customer_id, restaurant_id, status, total_cents, delivery_address, created_at, updated_at, checkout_id)
+              SELECT gen_random_uuid(), (SELECT id FROM dishpatch.users ORDER BY id LIMIT 1), category.restaurant_id, status, 3500, 'Example Street 1',
+                     now() - interval '1 day', now(), gen_random_uuid()
+              FROM (VALUES ('delivered'), ('rejected')) AS each (status)
+              CROSS JOIN (SELECT restaurant_id FROM dishpatch.menu_categories c JOIN dishpatch.dishes d ON d.category_id = c.id WHERE d.id = '{dishes[0]}') category
+              RETURNING id)
+            INSERT INTO dishpatch.order_lines (order_id, dish_id, dish_name, unit_price_cents, quantity)
+            SELECT placed.id, line.dish_id::uuid, 'Example', line.cents, line.quantity
+            FROM placed CROSS JOIN (VALUES ('{dishes[0]}', 1000, 3), ('{dishes[1]}', 500, 1)) AS line (dish_id, cents, quantity)
+            RETURNING order_id::text
+            """, Cancel);
+        var settings = database.Settings("DISHPATCH_DB_PASSWORD", "dishpatch_api");
+        settings["DISHPATCH_REPORT_DAYS"] = "2";
+
+        var (exitCode, output) = await ServiceProcess.Run(Repository.Api, "sales-report", settings, Cancel);
+
+        Assert.True(exitCode == 0, output);
+        var first = Assert.Single(output.Split('\n'), line => line.Contains($"\"dishId\":\"{dishes[0]}\"", StringComparison.Ordinal));
+        Assert.Contains("\"cents\":3000,\"sold\":3", first, StringComparison.Ordinal); // not the rejected one
+        Assert.Contains($"\"togetherWith\":\"{dishes[1]}\"", first, StringComparison.Ordinal);
+        Assert.Contains("\"service\":\"dishpatch-sales-report\"", first, StringComparison.Ordinal);
+        Assert.Contains("Sales report finished", output, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -21,6 +21,11 @@ const string ServiceName = "dishpatch-api";
 var command = args.Length > 0 && !args[0].StartsWith('-') ? args[0] : null;
 try
 {
+    if (command == SalesReport.Command)
+    {
+        return await SalesReport.Run();
+    }
+
     if (command is not null)
     {
         return await OperatorCommand.Run(ServiceName, command);

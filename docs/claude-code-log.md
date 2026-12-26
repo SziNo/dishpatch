@@ -230,3 +230,10 @@ wrong.
 - **Unsure:** the older scenarios were not measured again with the database's limit.
 - **Went wrong:** I wrote two numbers into the notes before measuring them (the spans of the old version, the time without orders). Both were wrong, and are measured now.
 - **Good to know:** on the empty demo database the bad release answers in 54 milliseconds, and no alert would notice it. Without the old orders this scenario would have shown nothing.
+
+## B8: a noisy neighbour
+
+- **Done alone:** what the neighbour is, that it is a real report, and that no alert counts as the cause.
+- **Unsure:** the report uses the API's database role. A role of its own would be cleaner, but the rule says four.
+- **Went wrong:** the first measurement, with 8 readers, was worthless: the database was idle, because the readers had not started. The new test failed three times because of its own data and the order of the
+  fields, not because of the report.

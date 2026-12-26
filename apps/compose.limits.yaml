@@ -10,6 +10,8 @@ services:
     cpus: 1
   seed:
     cpus: 1
+  sales-report:
+    cpus: 1
   api:
     cpus: 1
   payment-provider:

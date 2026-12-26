@@ -97,6 +97,18 @@ services:
       DISHPATCH_DB_OWNER_PASSWORD: owner-local-only
     command: [seed-demo]
 
+  # The report for the accounting: "docker compose run --rm sales-report". "up" does not start it. It reads the database of the shop.
+  sales-report:
+    <<: *hardened
+    profiles: [report]
+    image: dishpatch-api:local
+    environment:
+      <<: *database
+      DISHPATCH_DB_PASSWORD: api-local-only
+      DISHPATCH_REPORT_DAYS: ${DISHPATCH_REPORT_DAYS:-30}
+      DISHPATCH_REPORT_READERS: ${DISHPATCH_REPORT_READERS:-2}
+    command: [sales-report]
+
   # The menu cache. The API works without it, so it does not wait for it.
   valkey:
     <<: *hardened

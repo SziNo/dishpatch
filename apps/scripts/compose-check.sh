@@ -108,6 +108,11 @@ for round in first second; do
     "$apps/scripts/check-alerts.py" || { echo "FAIL  the alert rules"; exit 1; }
     docker rm --force dishpatch-check-prometheus >/dev/null
 
+    # The accounting's job, for one day: on this new database it finds only the orders of this check.
+    report=$("${compose[@]}" run --rm --no-deps --env DISHPATCH_REPORT_DAYS=1 sales-report 2>/dev/null) || { echo "$report"; echo "FAIL  the sales report"; exit 1; }
+    grep -q '"message":"Sales report finished' <<<"$report" || { echo "$report"; echo "FAIL  the sales report has no end"; exit 1; }
+    echo "PASS  the sales report runs to its end"
+
     # The release that is slow on purpose: it still fits this code, starts on the same database, and says who it is.
     DISHPATCH_API_TAG=0.2.0 "${compose[@]}" up --detach --no-build --no-deps api >/dev/null 2>&1 || { echo "FAIL  release 0.2.0 does not start"; exit 1; }
     curl -fsS --retry 30 --retry-delay 1 --retry-all-errors --max-time 3 -o /dev/null http://127.0.0.1:8081/readyz 2>/dev/null

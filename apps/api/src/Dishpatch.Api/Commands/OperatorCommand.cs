@@ -110,7 +110,7 @@ internal static partial class OperatorCommand
     [LoggerMessage(Level = LogLevel.Information, Message = "The demo data is already there, nothing was changed")]
     private static partial void DemoDataPresent(ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Critical, Message = "No such command. Use migrate or seed-demo, or none for the API")]
+    [LoggerMessage(Level = LogLevel.Critical, Message = "No such command. Use migrate, seed-demo or sales-report, or none for the API")]
     private static partial void UnknownCommand(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Critical, Message = "The command {Command} failed")]
