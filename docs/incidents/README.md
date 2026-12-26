@@ -18,12 +18,16 @@ read this folder while it is tested.
 | [impatient-consumer](impatient-consumer.md)               | hard    | `leaking-pool-cascade`, `consumer.ignores-readiness` and `consumer.no-backoff` | the same, and some orders stand still for good               | 8      | 2                      | 1         |
 | [two-faults](two-faults.md)                               | hard    | `payment.errors` and `dispatch.stuck`                                          | nobody can pay, and nothing is delivered                     | 5      | 3                      | 2         |
 | [innocent-deploy](innocent-deploy.md)                     | hard    | a harmless deploy, then `payment.latency`                                      | checkouts fail right after a deploy                          | 7      | 3                      | 1         |
+| [slow-memory-leak](slow-memory-leak.md)                   | medium  | `memory.leak`, slowly                                                          | nothing yet                                                  | 1      | 1                      | 1         |
+| [creeping-list](creeping-list.md)                         | hard    | `db.slow-query` that grows                                                     | the list gets slower, then everything fails                  | 14     | 2                      | 1         |
+| [flapping-provider](flapping-provider.md)                 | medium  | `payment.errors` that comes and goes                                           | paying works, then not, then again                           | 14     | 3                      | 1         |
 | [busy-but-healthy](busy-but-healthy.md)                   | control | only more visitors: `rush`, `spike`                                            | nothing                                                      | 0      | 0                      | 0         |
+| [ordinary-day](ordinary-day.md)                           | control | a whole day of visitors, quicker                                               | nothing                                                      | 0      | 0                      | 0         |
 
 ## Alerts and incidents
 
-**57 alerts belong to 14 incidents.** This is what the platform's noise reduction can be measured with: many alerts have to become one incident with
-its cause, or two in `two-faults`, or none in `busy-but-healthy`.
+**86 alerts belong to 17 incidents.** This is what the platform's noise reduction can be measured with: many alerts have to become one incident with
+its cause, or two in `two-faults`, or none in the two controls.
 
 - `truth.json` has the same for a program: for each scenario the causes with their category and the good first steps, and for each alert its service, the number of alerts, when it first fired, and
   whether it is a **cause** (the alert nearest to the real cause) or a **symptom**.
@@ -49,5 +53,7 @@ The script reads `/metrics` of every service every five seconds: 60 seconds befo
 
 The tables show one run each. Some were run more than once: `payment-down` gave the same five alerts each time, `slow-list-empty-pool` 11 and 12. An alert near its limit can be there in one run and missing
 in the next, so on the platform the numbers will be others: they show the **shape** of an incident.
+
+The last three scenarios and `ordinary-day` come from the [dataset](../../dataset/README.md), whose times are longer.
 
 The simulation runs at five times the normal speed, see `apps/loadgen/README.md`.

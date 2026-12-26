@@ -1,8 +1,9 @@
 import http from "k6/http";
 import { check, sleep } from "k6";
+import exec from "k6/execution";
 import { Counter } from "k6/metrics";
 import { any, dishesOf, is, openRestaurants } from "./browse.js";
-import { api, favourite, profile } from "./settings.js";
+import { api, favourite, profile, quiet } from "./settings.js";
 import { tokenOf } from "./sign-in.js";
 
 const placed = new Counter("orders_placed");
@@ -10,7 +11,8 @@ const failed = new Counter("orders_failed");
 
 /** A signed-in customer: chooses, fills the cart, pays, looks at the order. */
 export function order() {
-  sleep(profile.pause * (0.5 + Math.random()));
+  const pause = profile.pause * quiet(exec.scenario.startTime);
+  sleep(pause * (0.5 + Math.random()));
   const request = as(tokenOf(__ENV.CUSTOMER));
   const dish = choose();
   if (!dish) {

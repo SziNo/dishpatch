@@ -17,7 +17,8 @@ public sealed class FlowTests(DemoDatabase demo) : IAsyncLifetime
     private readonly TestQueues _queues = new();
     private readonly IContainer _valkey = new ContainerBuilder(Repository.Image("valkey"))
         .WithPortBinding(6379, assignRandomHostPort: true)
-        .WithWaitStrategy(Wait.ForUnixContainer().UntilMessageIsLogged("Ready to accept connections"))
+        // Not its log line: Testcontainers misses it now and then, and would wait for it for ever.
+        .WithWaitStrategy(Wait.ForUnixContainer().UntilInternalTcpPortIsAvailable(6379, wait => wait.WithTimeout(TimeSpan.FromMinutes(1))))
         .Build();
 
     private readonly List<IAsyncDisposable> _running = [];

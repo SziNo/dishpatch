@@ -1,0 +1,28 @@
+# CPU limits for the check scripts on a developer's machine, so that a check does not take all of it. The CI does not
+# use this file: its machine has nothing else to do. Not for measurements either: the limits would change the numbers.
+# The numbers are cores. Keycloak needs the most, and only while it starts.
+services:
+  keycloak:
+    cpus: 2
+  postgres:
+    cpus: 1
+  migrate:
+    cpus: 1
+  seed:
+    cpus: 1
+  api:
+    cpus: 1
+  payment-provider:
+    cpus: 0.5
+  kitchen-worker:
+    cpus: 0.5
+  dispatch-worker:
+    cpus: 0.5
+  elasticmq:
+    cpus: 0.5
+  valkey:
+    cpus: 0.5
+  loadgen:
+    cpus: 1
+  browser:
+    cpus: 3

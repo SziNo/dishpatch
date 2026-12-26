@@ -15,6 +15,7 @@ x-observed: &observed
 
 services:
   observability:
+    cpus: ${DISHPATCH_OBSERVABILITY_CPUS:-0} # 0: no limit
     image: grafana/otel-lgtm:0.44.0@sha256:9fe7517699e00adb1573b52f5c6217813b1360090629e1f115e2d9f5721a53a2
     environment:
       OTELCOL_EXTRA_ARGS: --config=file:/collector.yaml

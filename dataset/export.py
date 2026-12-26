@@ -71,15 +71,20 @@ def metrics(start, end):
 
 
 def alerts(start, end):
-    """One entry for each alert that fired, with its labels and its times. "resolvedAt" is null while it still fires."""
+    """One entry for each time an alert fired, with its labels. "resolvedAt" is null while it still fires."""
     found = []
     for one in get(f"{PROMETHEUS}/query_range", query='ALERTS{alertstate="firing"}', start=start, end=end, step=STEP)["data"]["result"]:
         labels = {key: value for key, value in one["metric"].items() if key not in ("__name__", "alertstate", "alertname")}
-        times = [int(time) for time, _ in one["values"]]
-        found.append({"alert": one["metric"]["alertname"], "service": labels.pop("service", None), "labels": labels,
-                      "firedAt": iso(times[0]), "resolvedAt": None if times[-1] > end - 2 * STEP else iso(times[-1] + STEP),
-                      "runbook": f"docs/runbooks/{one['metric']['alertname']}.md"})
-    return sorted(found, key=lambda alert: (alert["firedAt"], alert["alert"], json.dumps(alert["labels"], sort_keys=True)))
+        service, times = labels.pop("service", None), [int(time) for time, _ in one["values"]]
+        # A gap: it was resolved, and fired again.
+        starts = [time for before, time in zip([0, *times], times) if time - before > 2 * STEP]
+        for first, following in zip(starts, [*starts[1:], None]):
+            last = max(time for time in times if following is None or time < following)
+            found.append({"alert": one["metric"]["alertname"], "service": service, "labels": labels,
+                          "firedAt": iso(first), "resolvedAt": None if last > end - 2 * STEP else iso(last + STEP),
+                          "runbook": f"docs/runbooks/{one['metric']['alertname']}.md"})
+    found.sort(key=lambda alert: (alert["firedAt"], alert["alert"], json.dumps(alert["labels"], sort_keys=True)))
+    return [{"id": f"alert-{number:02}", **alert} for number, alert in enumerate(found, 1)]
 
 
 def logs(start, end):

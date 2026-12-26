@@ -600,7 +600,170 @@
       }
     ]
   },
+  "slow-memory-leak": {
+    "incidents": 1,
+    "causes": [
+      {
+        "service": "dishpatch-api",
+        "what": "the process keeps a little more memory every minute",
+        "category": "memory_leak",
+        "actions": ["restart", "fix_code"]
+      }
+    ],
+    "alertCount": 1,
+    "services": ["dishpatch-api"],
+    "alerts": [
+      {
+        "alert": "MemoryHigh",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 205,
+        "role": "cause"
+      }
+    ]
+  },
+  "creeping-list": {
+    "incidents": 1,
+    "causes": [
+      {
+        "service": "dishpatch-api",
+        "what": "the query of the restaurant list gets slower and slower",
+        "category": "slow_query",
+        "actions": ["fix_code"]
+      }
+    ],
+    "alertCount": 14,
+    "services": ["dishpatch-api", "dishpatch-dispatch-worker"],
+    "alerts": [
+      {
+        "alert": "ApiLatencyHigh",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["/api/restaurants/"],
+        "firstSeconds": 140,
+        "role": "cause"
+      },
+      {
+        "alert": "ApiLatencyHigh",
+        "service": "dishpatch-api",
+        "count": 5,
+        "where": [
+          "/api/cart/",
+          "/api/orders/",
+          "/api/cart/items/{dishId:guid}",
+          "/api/orders/{id:guid}",
+          "/api/restaurants/{id:guid}/menu"
+        ],
+        "firstSeconds": 265,
+        "role": "symptom"
+      },
+      {
+        "alert": "DatabasePoolExhausted",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 270,
+        "role": "symptom"
+      },
+      {
+        "alert": "QueueReaderPaused",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["status"],
+        "firstSeconds": 295,
+        "role": "symptom"
+      },
+      {
+        "alert": "ApiErrorRateHigh",
+        "service": "dishpatch-api",
+        "count": 4,
+        "where": [
+          "/api/restaurants/",
+          "/api/cart/items/{dishId:guid}",
+          "/api/cart/",
+          "/api/restaurants/{id:guid}/menu"
+        ],
+        "firstSeconds": 335,
+        "role": "symptom"
+      },
+      {
+        "alert": "DeliveriesFallingBehind",
+        "service": "dishpatch-dispatch-worker",
+        "count": 1,
+        "firstSeconds": 370,
+        "role": "symptom"
+      },
+      {
+        "alert": "LiveConnectionsUnstable",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 500,
+        "role": "symptom"
+      }
+    ]
+  },
+  "flapping-provider": {
+    "incidents": 1,
+    "causes": [
+      {
+        "service": "dishpatch-payment-provider",
+        "what": "the provider answers with errors for a minute, then works for a minute, again and again",
+        "category": "errors",
+        "actions": ["contact_provider"]
+      }
+    ],
+    "alertCount": 14,
+    "services": [
+      "dishpatch-api",
+      "dishpatch-dispatch-worker",
+      "dishpatch-payment-provider"
+    ],
+    "alerts": [
+      {
+        "alert": "PaymentCircuitOpen",
+        "service": "dishpatch-api",
+        "count": 3,
+        "firstSeconds": 40,
+        "role": "symptom"
+      },
+      {
+        "alert": "ApiErrorRateHigh",
+        "service": "dishpatch-api",
+        "count": 3,
+        "where": ["/api/orders/"],
+        "firstSeconds": 70,
+        "role": "symptom"
+      },
+      {
+        "alert": "OrdersNotPaid",
+        "service": "dishpatch-api",
+        "count": 3,
+        "firstSeconds": 80,
+        "role": "symptom"
+      },
+      {
+        "alert": "PaymentCallsFailing",
+        "service": "dishpatch-payment-provider",
+        "count": 3,
+        "firstSeconds": 130,
+        "role": "cause"
+      },
+      {
+        "alert": "DeliveriesFallingBehind",
+        "service": "dishpatch-dispatch-worker",
+        "count": 2,
+        "firstSeconds": 160,
+        "role": "symptom"
+      }
+    ]
+  },
   "busy-but-healthy": {
+    "incidents": 0,
+    "causes": [],
+    "alertCount": 0,
+    "services": [],
+    "alerts": []
+  },
+  "ordinary-day": {
     "incidents": 0,
     "causes": [],
     "alertCount": 0,

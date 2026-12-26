@@ -907,3 +907,34 @@ Only a person or another AI could do that. A person is slow, and an AI makes mis
 **The trap:** the explanation is still worth reading. A right answer for a wrong reason fails with the next incident.
 
 </details>
+
+## B4: a day's traffic, slow and flapping faults
+
+1. A slow leak raises an alert at 16:06. When did it begin?
+
+<details>
+<summary>Answer</summary>
+
+Earlier. The alert only says when the memory crossed 400 MB. Look for the place where the line leaves its flat part.
+
+**The trap:** looking for a deploy just before the alert. The guilty one may be from hours ago.
+
+</details>
+
+2. The provider fails for one minute, and works for one minute. Why does the alert never stop?
+
+<details>
+<summary>Answer</summary>
+
+The rule takes the share of failures of the last two minutes. In every such window there is a bad minute, so the share is always near one half.
+
+</details>
+
+3. Why does a control need a whole day, when there is already one with a rush?
+
+<details>
+<summary>Answer</summary>
+
+The rush is one top. A day also has the quiet hours, where few requests make every share jump, and the way down, where fewer orders are delivered than a minute ago were paid.
+
+</details>

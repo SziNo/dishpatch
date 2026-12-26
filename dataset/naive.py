@@ -13,13 +13,12 @@ import sys
 def diagnose(folder):
     incident, alerts, changes = (json.loads((folder / f"{name}.json").read_text()) for name in ("incident", "alerts", "changes"))
     deploys = [one for one in changes if one["kind"] == "deploy"]
-    seen = list(dict.fromkeys((one["alert"], one["service"]) for one in alerts))
     first = alerts[0] if alerts else None
     return {
         "format": 1, "incident": incident["id"], "verdict": "incident" if first else "no_incident", "confidence": 0.5,
         "causes": [{"service": first["service"], "category": "bad_configuration" if deploys else "unknown", "from": first["firedAt"],
                     "to": first["resolvedAt"], "action": "rollback" if deploys else "restart", "confidence": 0.5}] if first else [],
-        "alerts": [{"alert": alert, "service": service, "role": "symptom" if number else "cause"} for number, (alert, service) in enumerate(seen)],
+        "alerts": [{"id": one["id"], "role": "cause" if one is first else "symptom"} for one in alerts],
         "changes": [{"time": one["time"], "isCause": one is deploys[-1]} for one in deploys],
     }
 

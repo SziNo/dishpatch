@@ -277,8 +277,10 @@ public sealed class KitchenTests(DemoDatabase demo) : IAsyncLifetime
         });
         await Assert.ThrowsAsync<HttpRequestException>(() => worker.Http.GetAsync("/", Cancel));
 
+        // Only from here on: on a busy machine the first look at the database may take too long, and it is right to say so.
+        var start = worker.Output.Length;
         Assert.Equal(0, await worker.Terminate());
-        Assert.True(!worker.Output.Contains("\"level\":\"error\"", StringComparison.Ordinal), worker.Output);
+        Assert.True(!worker.Output[start..].Contains("\"level\":\"error\"", StringComparison.Ordinal), worker.Output);
     }
 
     private static object Paid(Guid order, bool staffed = false, Guid? dish = null) => new

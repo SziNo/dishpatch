@@ -19,8 +19,8 @@ TWO = {
     "incidents": 2, "plan": {"steps": []},
     "causes": [{"service": "dishpatch-payment-provider", "category": "errors", "actions": ["contact_provider"], **TIMES},
                {"service": "dishpatch-dispatch-worker", "category": "stuck_work", "actions": ["restart"], **TIMES}],
-    "alerts": [{"alert": "PaymentCallsFailing", "service": "dishpatch-payment-provider", "role": "cause"},
-               {"alert": "OrdersNotPaid", "service": "dishpatch-api", "role": "symptom"}],
+    "alerts": [{"id": "alert-01", "role": "cause"},
+               {"id": "alert-02", "role": "symptom"}],
 }
 
 
@@ -30,7 +30,7 @@ def perfect(truth, changes=(), name="incident-01"):
         "format": 1, "incident": name, "verdict": "incident" if truth["incidents"] else "no_incident", "confidence": 1,
         "causes": [{"service": cause["service"], "category": cause["category"], "from": cause["startedAt"], "to": cause["endedAt"],
                     "action": cause["actions"][0], "confidence": 1} for cause in truth["causes"]],
-        "alerts": [{key: alert[key] for key in ("alert", "service", "role")} for alert in truth["alerts"]],
+        "alerts": [{key: alert[key] for key in ("id", "role")} for alert in truth["alerts"]],
         "changes": [{"time": one["time"], "isCause": one["setting"] in guilty} for one in changes if one["kind"] == "deploy"],
     }
 

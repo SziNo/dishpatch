@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Diagnostics.Metrics;
 using Dishpatch.Shared.Settings;
@@ -19,7 +20,7 @@ public sealed partial class FaultSwitch : BackgroundService
     private readonly string _service;
     private readonly ILogger<FaultSwitch> _logger;
     private string? _seen;
-    private volatile IReadOnlyDictionary<string, Fault> _active = new Dictionary<string, Fault>();
+    private volatile Dictionary<string, (Fault Fault, long Since)> _active = [];
 
     public FaultSwitch(FaultSettings settings, ServiceSettings service, ILogger<FaultSwitch> logger)
     {
@@ -33,7 +34,9 @@ public sealed partial class FaultSwitch : BackgroundService
     /// <summary>The master switch.</summary>
     public bool Enabled => _path is not null;
 
-    public Fault? Active(string name) => _active.GetValueOrDefault(name);
+    /// <summary>The fault as it is at this moment: one that grows is weaker at first, and one that comes and goes can be away.</summary>
+    public Fault? Active(string name) =>
+        _active.TryGetValue(name, out var active) ? active.Fault.After(Stopwatch.GetElapsedTime(active.Since)) : null;
 
     /// <summary>The fault is on, and its share hits this call.</summary>
     public bool Hits(string name, [NotNullWhen(true)] out Fault? fault)
@@ -107,13 +110,16 @@ public sealed partial class FaultSwitch : BackgroundService
     private void Switch(IReadOnlyDictionary<string, Fault> next)
     {
         var before = _active;
-        _active = next;
+        // One that has not changed goes on, and does not begin again.
+        _active = next.ToDictionary(
+            fault => fault.Key,
+            fault => before.TryGetValue(fault.Key, out var old) && old.Fault == fault.Value ? old : (fault.Value, Stopwatch.GetTimestamp()));
         foreach (var (name, _) in before.Where(fault => !next.ContainsKey(fault.Key)))
         {
             Off(_logger, name);
         }
 
-        foreach (var (name, fault) in next.Where(fault => fault.Value != before.GetValueOrDefault(fault.Key)))
+        foreach (var (name, fault) in next.Where(fault => fault.Value != before.GetValueOrDefault(fault.Key).Fault))
         {
             On(_logger, name, fault.ToString());
         }
@@ -124,7 +130,7 @@ public sealed partial class FaultSwitch : BackgroundService
         var active = _active;
         return FaultCatalog.All
             .Where(entry => entry.Value.Service == _service || active.ContainsKey(entry.Key))
-            .Select(entry => new Measurement<int>(active.ContainsKey(entry.Key) ? 1 : 0, new KeyValuePair<string, object?>("fault", entry.Key)));
+            .Select(entry => new Measurement<int>(Active(entry.Key) is not null ? 1 : 0, new KeyValuePair<string, object?>("fault", entry.Key)));
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Fault {Fault} is on ({Settings})")]

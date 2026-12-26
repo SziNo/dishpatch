@@ -26,6 +26,16 @@ public sealed class FaultFileTests
         Assert.Empty(FaultFile.Parse("{}", "dishpatch-api"));
     }
 
+    [Fact]
+    public void A_fault_can_grow_and_can_come_and_go()
+    {
+        var growing = new Fault { DelayMs = 4000, RampSeconds = 100 };
+        Assert.Equal([0, 1000, 4000, 4000], new[] { 0, 25, 100, 5000 }.Select(second => growing.After(TimeSpan.FromSeconds(second))!.DelayMs!.Value));
+
+        var flapping = new Fault { PeriodSeconds = 60 };
+        Assert.Equal([true, true, false, false, true, false], new[] { 0, 29, 30, 59, 60, 95 }.Select(second => flapping.After(TimeSpan.FromSeconds(second)) is not null));
+    }
+
     [Theory]
     [InlineData("", "JSON")]
     [InlineData("""{ "payment.latncy": { "enabled": true } }""", "payment.latncy")]
@@ -38,6 +48,8 @@ public sealed class FaultFileTests
     [InlineData("""{ "consumer.ignores-readiness": { "enabled": true, "service": "dishpatch-payment-provider" } }""", "that service")]
     [InlineData("""{ "kitchen.poison": { "enabled": true } }""", "dishId")]
     [InlineData("""{ "db.pool-leak": { "enabled": false, "perMinute": -1 } }""", "perMinute")] // also while it is off
+    [InlineData("""{ "payment.down": { "enabled": true, "rampSeconds": 60 } }""", "no setting rampSeconds")] // it has no delay that could grow
+    [InlineData("""{ "payment.down": { "enabled": true, "periodSeconds": 1 } }""", "periodSeconds")]
     public void A_wrong_file_is_refused_with_the_reason(string file, string reason)
     {
         var problem = Assert.Throws<FormatException>(() => FaultFile.Parse(file, "dishpatch-api"));

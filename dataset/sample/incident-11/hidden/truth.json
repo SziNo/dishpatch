@@ -34,6 +34,7 @@
   ],
   "alerts": [
     {
+      "id": "alert-01",
       "alert": "PaymentCircuitOpen",
       "service": "dishpatch-api",
       "labels": {
@@ -44,6 +45,7 @@
       "role": "symptom"
     },
     {
+      "id": "alert-02",
       "alert": "ApiErrorRateHigh",
       "service": "dishpatch-api",
       "labels": {
@@ -55,6 +57,7 @@
       "role": "symptom"
     },
     {
+      "id": "alert-03",
       "alert": "OrdersNotPaid",
       "service": "dishpatch-api",
       "labels": {
@@ -65,6 +68,7 @@
       "role": "symptom"
     },
     {
+      "id": "alert-04",
       "alert": "PaymentCallsFailing",
       "service": "dishpatch-payment-provider",
       "labels": {
@@ -75,6 +79,7 @@
       "role": "cause"
     },
     {
+      "id": "alert-05",
       "alert": "ApiLatencyHigh",
       "service": "dishpatch-api",
       "labels": {
@@ -86,6 +91,7 @@
       "role": "symptom"
     },
     {
+      "id": "alert-06",
       "alert": "PaymentSlow",
       "service": "dishpatch-payment-provider",
       "labels": {
@@ -96,6 +102,7 @@
       "role": "cause"
     },
     {
+      "id": "alert-07",
       "alert": "DeliveriesFallingBehind",
       "service": "dishpatch-dispatch-worker",
       "labels": {

@@ -142,7 +142,8 @@ def fired(start, end, change):
 class Stack:
     """The local stack under load, with a folder for the fault file."""
 
-    def __init__(self, observed, profile="steady", minutes=1.0, dish="", factor=1.0):
+    def __init__(self, observed, minutes, **load):
+        """load: more settings of the load generator, "day_minutes" for DISHPATCH_LOAD_DAY_MINUTES."""
         # The same folder for each run: the stack keeps it.
         folder = pathlib.Path(tempfile.gettempdir(), "dishpatch-incident")
         folder.mkdir(exist_ok=True)
@@ -154,11 +155,8 @@ class Stack:
             self.compose += ["--file", APPS / "compose.observability.yaml"]
         self.env = os.environ | {
             "DISHPATCH_FAULTS_FOLDER": str(folder),
-            "DISHPATCH_LOAD_PROFILE": profile,
             "DISHPATCH_LOAD_MINUTES": f"{minutes:.2f}",
-            "DISHPATCH_LOAD_FAVOURITE_DISH": dish,
-            "DISHPATCH_LOAD_FACTOR": f"{factor}",
-        }
+        } | {f"DISHPATCH_LOAD_{name.upper()}": str(value) for name, value in load.items()}
 
     def run(self, *command, **options):
         return subprocess.run([*self.compose, *command], env=self.env, check=True, capture_output=True, **options)
@@ -225,7 +223,7 @@ def main():
     args = parser.parse_args()
     seconds = args.seconds or ([90, 210, 90] if args.alerts else [30, 60, 45])
 
-    stack = Stack(args.alerts, args.profile, (sum(seconds) + 25) / 60, args.dish)
+    stack = Stack(args.alerts, (sum(seconds) + 25) / 60, profile=args.profile, favourite_dish=args.dish)
     stack.up()
     run = play(stack, args.steps, seconds)
     alerts = list(fired(run["begin"], run["end"], run["change"])) if args.alerts else []

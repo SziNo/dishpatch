@@ -113,17 +113,15 @@
     },
     "alerts": {
       "type": "array",
-      "description": "Every alert of alerts.json. The same alert of one service only once",
+      "description": "Every entry of alerts.json",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["alert", "service", "role"],
+        "required": ["id", "role"],
         "properties": {
-          "alert": {
-            "type": "string"
-          },
-          "service": {
-            "type": "string"
+          "id": {
+            "type": "string",
+            "description": "As in alerts.json"
           },
           "role": {
             "type": "string",

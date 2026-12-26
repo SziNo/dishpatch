@@ -73,8 +73,7 @@ def score_causes(said, true, end):
 
 def score_alerts(said, true):
     """The average over the causes and the symptoms: otherwise "all are symptoms" would already be a good answer."""
-    roles = {(one["alert"], one["service"]): one["role"] for one in true}
-    given = {(one["alert"], one["service"]): one["role"] for one in said}
+    roles, given = ({one["id"]: one["role"] for one in alerts} for alerts in (true, said))
     parts = []
     for role in set(roles.values()):
         mine = [key for key, value in roles.items() if value == role]

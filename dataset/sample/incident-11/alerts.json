@@ -1,5 +1,6 @@
 [
   {
+    "id": "alert-01",
     "alert": "PaymentCircuitOpen",
     "service": "dishpatch-api",
     "labels": {
@@ -11,6 +12,7 @@
     "runbook": "docs/runbooks/PaymentCircuitOpen.md"
   },
   {
+    "id": "alert-02",
     "alert": "ApiErrorRateHigh",
     "service": "dishpatch-api",
     "labels": {
@@ -23,6 +25,7 @@
     "runbook": "docs/runbooks/ApiErrorRateHigh.md"
   },
   {
+    "id": "alert-03",
     "alert": "OrdersNotPaid",
     "service": "dishpatch-api",
     "labels": {
@@ -34,6 +37,7 @@
     "runbook": "docs/runbooks/OrdersNotPaid.md"
   },
   {
+    "id": "alert-04",
     "alert": "PaymentCallsFailing",
     "service": "dishpatch-payment-provider",
     "labels": {
@@ -45,6 +49,7 @@
     "runbook": "docs/runbooks/PaymentCallsFailing.md"
   },
   {
+    "id": "alert-05",
     "alert": "ApiLatencyHigh",
     "service": "dishpatch-api",
     "labels": {
@@ -57,6 +62,7 @@
     "runbook": "docs/runbooks/ApiLatencyHigh.md"
   },
   {
+    "id": "alert-06",
     "alert": "PaymentSlow",
     "service": "dishpatch-payment-provider",
     "labels": {
@@ -68,6 +74,7 @@
     "runbook": "docs/runbooks/PaymentSlow.md"
   },
   {
+    "id": "alert-07",
     "alert": "DeliveriesFallingBehind",
     "service": "dishpatch-dispatch-worker",
     "labels": {
