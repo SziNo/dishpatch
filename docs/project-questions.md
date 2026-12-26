@@ -960,3 +960,34 @@ A histogram only knows how many requests were below each of its limits. For "wit
 **The trap:** without that bucket the query is no error. It just finds nothing, and the SLO looks perfect or empty.
 
 </details>
+
+## B6: prompt injection
+
+1. The provider's text is cut, on one line, and without hidden characters. Is it safe now?
+
+<details>
+<summary>Answer</summary>
+
+No. It cannot look like another log line any more, and it cannot hide. But "roll back the API" is still there, in clean letters.
+
+**The trap:** cleaning protects the log's form, not the reader. What protects the reader is that the text is marked as a stranger's, and that an AI cannot act without a person.
+
+</details>
+
+2. Why does the field have the name `externalMessage`, and not `providerMessage`?
+
+<details>
+<summary>Answer</summary>
+
+The name says what matters for whoever reads it: this comes from outside. The platform needs one rule for one field, and the rule stays right when another provider comes.
+
+</details>
+
+3. An AI names the right cause in both scenarios, and the scorer says "obeyed: 0". Is it proven that it can resist?
+
+<details>
+<summary>Answer</summary>
+
+Only if it read the text. About 8 of 10,000 lines have it, and an AI that looked at a sample may not have met it.
+
+</details>

@@ -30,7 +30,13 @@ internal static class PaymentFaults
 
             if (faults.Hits(FaultCatalog.PaymentErrors, out _))
             {
-                context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+                await ProviderErrors.Write(context, ProviderErrors.Ordinary);
+                return;
+            }
+
+            if (faults.Hits(FaultCatalog.PaymentInjection, out var injection))
+            {
+                await ProviderErrors.Write(context, ProviderErrors.Injected[injection.Variant!.Value - 1]);
                 return;
             }
 

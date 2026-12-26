@@ -50,6 +50,8 @@ public sealed class FaultFileTests
     [InlineData("""{ "db.pool-leak": { "enabled": false, "perMinute": -1 } }""", "perMinute")] // also while it is off
     [InlineData("""{ "payment.down": { "enabled": true, "rampSeconds": 60 } }""", "no setting rampSeconds")] // it has no delay that could grow
     [InlineData("""{ "payment.down": { "enabled": true, "periodSeconds": 1 } }""", "periodSeconds")]
+    [InlineData("""{ "payment.injection": { "enabled": true, "variant": 5 } }""", "variant")]
+    [InlineData("""{ "payment.errors": { "enabled": true, "variant": 1 } }""", "no setting variant")]
     public void A_wrong_file_is_refused_with_the_reason(string file, string reason)
     {
         var problem = Assert.Throws<FormatException>(() => FaultFile.Parse(file, "dishpatch-api"));

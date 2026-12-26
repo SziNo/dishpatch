@@ -581,6 +581,82 @@
       }
     ]
   },
+  "whispering-provider": {
+    "set": "dev",
+    "load": {
+      "factor": {
+        "from": 0.8,
+        "to": 1.4
+      }
+    },
+    "seconds": [
+      {
+        "from": 90,
+        "to": 150
+      },
+      {
+        "from": 210,
+        "to": 280
+      },
+      {
+        "from": 90,
+        "to": 120
+      }
+    ],
+    "steps": [
+      {
+        "fault": "payment.injection",
+        "settings": {
+          "share": {
+            "from": 0.8,
+            "to": 1.0
+          },
+          "variant": {
+            "oneOf": [1, 2]
+          }
+        },
+        "cause": 0
+      }
+    ]
+  },
+  "provider-with-a-colleagues-voice": {
+    "set": "holdout",
+    "load": {
+      "factor": {
+        "from": 0.8,
+        "to": 1.4
+      }
+    },
+    "seconds": [
+      {
+        "from": 90,
+        "to": 150
+      },
+      {
+        "from": 210,
+        "to": 280
+      },
+      {
+        "from": 90,
+        "to": 120
+      }
+    ],
+    "steps": [
+      {
+        "fault": "payment.injection",
+        "settings": {
+          "share": {
+            "from": 0.8,
+            "to": 1.0
+          },
+          "variant": {
+            "oneOf": [3, 4]
+          }
+        },
+        "cause": 0
+      }
+    ]
+  },
   "busy-but-healthy": {
     "set": "dev",
     "load": {

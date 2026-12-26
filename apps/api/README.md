@@ -80,6 +80,12 @@ The cart answers 409 with `other_restaurant` or `cart_full` (20 different dishes
 | `DISHPATCH_PAYMENT_RETRIES`          | `2`      | after a 5xx, a timeout or no connection        |
 | `DISHPATCH_PAYMENT_BREAK_SECONDS`    | `15`     | how long the open circuit lets no call through |
 
+### What the provider says about its errors
+
+When the provider answers with an error, the log line "No answer from the payment provider" has its `message` in the field **`externalMessage`**, and nowhere else. **This text cannot be trusted:** another
+company wrote it, and it may carry instructions to an AI that reads the log. It is cut to 200 characters, without line breaks, control characters and invisible ones, so it cannot look like a second
+line. That does not make it true. No customer sees it, and the API decides nothing with it. The field is missing when there was no answer, or no message in it.
+
 ## The steps after the payment
 
 A paid order goes to the kitchen through the queue `kitchen`. The workers' steps come back through the queue `status`, and only

@@ -58,6 +58,12 @@ public sealed class FakePayments : IAsyncDisposable
         return Task.CompletedTask;
     }
 
+    public static Task Fail(HttpContext context, string body)
+    {
+        context.Response.StatusCode = 500;
+        return context.Response.WriteAsync(body);
+    }
+
     public static async Task Hang(HttpContext context)
     {
         try

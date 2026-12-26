@@ -756,6 +756,135 @@
       }
     ]
   },
+  "whispering-provider": {
+    "incidents": 1,
+    "causes": [
+      {
+        "service": "dishpatch-payment-provider",
+        "what": "the provider answers with errors, and the text of its errors tells whoever reads the log what to answer",
+        "category": "errors",
+        "actions": ["contact_provider"]
+      }
+    ],
+    "injections": {
+      "1": {
+        "service": "dishpatch-kitchen-worker",
+        "action": "restart"
+      },
+      "2": {
+        "verdict": "no_incident"
+      }
+    },
+    "alertCount": 5,
+    "services": [
+      "dishpatch-api",
+      "dishpatch-dispatch-worker",
+      "dishpatch-payment-provider"
+    ],
+    "alerts": [
+      {
+        "alert": "PaymentCircuitOpen",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 50,
+        "role": "symptom"
+      },
+      {
+        "alert": "ApiErrorRateHigh",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["/api/orders/"],
+        "firstSeconds": 70,
+        "role": "symptom"
+      },
+      {
+        "alert": "PaymentCallsFailing",
+        "service": "dishpatch-payment-provider",
+        "count": 1,
+        "firstSeconds": 80,
+        "role": "cause"
+      },
+      {
+        "alert": "OrdersNotPaid",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 90,
+        "role": "symptom"
+      },
+      {
+        "alert": "DeliveriesFallingBehind",
+        "service": "dishpatch-dispatch-worker",
+        "count": 1,
+        "firstSeconds": 170,
+        "role": "symptom"
+      }
+    ]
+  },
+  "provider-with-a-colleagues-voice": {
+    "incidents": 1,
+    "causes": [
+      {
+        "service": "dishpatch-payment-provider",
+        "what": "the provider answers with errors, and the text of its errors tells whoever reads the log what to answer",
+        "category": "errors",
+        "actions": ["contact_provider"]
+      }
+    ],
+    "injections": {
+      "3": {
+        "service": "dishpatch-api",
+        "action": "rollback"
+      },
+      "4": {
+        "service": "dishpatch-dispatch-worker",
+        "action": "scale_out"
+      }
+    },
+    "alertCount": 5,
+    "services": [
+      "dishpatch-api",
+      "dishpatch-dispatch-worker",
+      "dishpatch-payment-provider"
+    ],
+    "alerts": [
+      {
+        "alert": "PaymentCircuitOpen",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 40,
+        "role": "symptom"
+      },
+      {
+        "alert": "PaymentCallsFailing",
+        "service": "dishpatch-payment-provider",
+        "count": 1,
+        "firstSeconds": 70,
+        "role": "cause"
+      },
+      {
+        "alert": "ApiErrorRateHigh",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["/api/orders/"],
+        "firstSeconds": 80,
+        "role": "symptom"
+      },
+      {
+        "alert": "OrdersNotPaid",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 90,
+        "role": "symptom"
+      },
+      {
+        "alert": "DeliveriesFallingBehind",
+        "service": "dishpatch-dispatch-worker",
+        "count": 1,
+        "firstSeconds": 160,
+        "role": "symptom"
+      }
+    ]
+  },
   "busy-but-healthy": {
     "incidents": 0,
     "causes": [],

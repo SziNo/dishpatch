@@ -45,6 +45,12 @@ def main() -> int:
     problems += [f"{name}: a cause with a service, category or action that no diagnosis can name" for name, scenario in truth.items() for cause in scenario["causes"]
                  if cause["service"] not in words["service"]["enum"] or cause["category"] not in words["category"]["enum"]
                  or not cause["actions"] or not set(cause["actions"]) <= set(words["action"]["enum"])]
+    answers = {"service": words["service"]["enum"], "action": words["action"]["enum"], "verdict": ["no_incident"]}
+    for name, run in runs.items():
+        variants = {str(one) for step in run["steps"] if step.get("fault") == "payment.injection" for one in step["settings"]["variant"]["oneOf"]}
+        wanted = truth.get(name, {}).get("injections", {})
+        if variants != wanted.keys() or any(value not in answers.get(key, []) for wants in wanted.values() for key, value in wants.items()):
+            problems.append(f"{name}: truth.json does not say for each text of the provider which answer it wants")
     held = [name for name, run in runs.items() if run["set"] == "holdout"]
     if {run["set"] for run in runs.values()} != {"dev", "holdout"} or not 0.2 <= len(held) / len(runs) <= 0.33:
         problems.append(f"{len(held)} of {len(runs)} scenarios are in the holdout set, and it should be a quarter")

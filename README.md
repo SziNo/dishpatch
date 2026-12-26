@@ -34,7 +34,7 @@ The phases A0 to A11 built the system. Part B makes it a better target for testi
 | B3    | the format of a diagnosis, the scorer                                         | done        |
 | B4    | a day's traffic, slow and flapping faults                                     | done        |
 | B5    | the service catalog, SLOs as code                                             | done        |
-| B6    | prompt injection                                                              | not started |
+| B6    | prompt injection                                                              | done        |
 | B7    | a bad release                                                                 | not started |
 | B8    | a noisy neighbour                                                             | not started |
 | B9    | scenarios only for the platform                                               | not started |
