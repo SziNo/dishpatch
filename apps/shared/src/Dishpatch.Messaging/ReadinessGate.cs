@@ -11,7 +11,7 @@ namespace Dishpatch.Messaging;
 /// The answer is the one of /readyz, so there is one meaning of "ready".
 /// </summary>
 internal sealed partial class ReadinessGate(
-    HealthCheckService health, FaultSwitch faults, QueueSettings settings, TimeProvider time, ILogger<ReadinessGate> logger)
+    HealthCheckService health, FaultSwitch faults, DependencyPause pause, QueueSettings settings, TimeProvider time, ILogger<ReadinessGate> logger)
 {
     /// <summary>How old an answer may be. A busy consumer asks many times in a second.</summary>
     private static readonly TimeSpan s_fresh = TimeSpan.FromSeconds(1);
@@ -21,8 +21,16 @@ internal sealed partial class ReadinessGate(
     private long _asked;
     private bool _open = true;
 
-    /// <summary>Whether a message may be taken now.</summary>
-    public Task<bool> IsOpen()
+    /// <summary>Whether a message may be taken now: this copy is ready, and no dependency has just failed.</summary>
+    public async Task<bool> IsOpen()
+    {
+        var ready = await IsReady();
+        var paused = pause.Active;
+        MessagingTelemetry.SetPaused(settings.Consumes.Name, !ready || paused);
+        return ready && !paused;
+    }
+
+    private Task<bool> IsReady()
     {
         if (faults.Active(FaultCatalog.ConsumerIgnoresReadiness) is not null)
         {
@@ -56,8 +64,6 @@ internal sealed partial class ReadinessGate(
         var queue = settings.Consumes.Name;
         lock (_lock)
         {
-            // Also the first time: the metric must be there before anything goes wrong.
-            MessagingTelemetry.SetPaused(queue, !open);
             if (open == _open)
             {
                 return;

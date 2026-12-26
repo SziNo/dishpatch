@@ -12,44 +12,45 @@
 
 - The whole site is slow, and some pages show an error. Customers complain about the checkout too.
 - Logs of `api`: an unhandled exception and `GET /api/restaurants/ 500`, "An error occurred using the connection to database", because no
-  connection of the pool became free in time. Also "Message ... from the queue status failed": the background work needs the same pool.
+  connection of the pool became free in time. Also "A dependency does not answer: no new messages are
+  taken from the queue status": the background work needs the same pool.
 - Traces: `GET /api/restaurants/` has one database span of 5 seconds. `POST /api/orders/` has **a gap** before its first database span:
   it waits for a connection.
 
 ## Alerts
 
-**12 alerts from 2 services, 1 incident.**
+**12 alerts from 1 service, 1 incident.**
 
-| Alert                     | Service                     | How many | Where                                                                              | First after | Cause or symptom |
-| ------------------------- | --------------------------- | -------- | ---------------------------------------------------------------------------------- | ----------- | ---------------- |
-| `DatabasePoolExhausted`   | `dishpatch-api`             | 1        |                                                                                    | 70 s        | symptom          |
-| `ApiLatencyHigh`          | `dishpatch-api`             | 1        | `/api/restaurants/`                                                                | 80 s        | **cause**        |
-| `ApiLatencyHigh`          | `dishpatch-api`             | 3        | `/api/cart/`, `/api/cart/items/{dishId:guid}`, `/api/orders/`                      | 80 s        | symptom          |
-| `ApiErrorRateHigh`        | `dishpatch-api`             | 4        | `/api/restaurants/`, `/api/cart/`, `/api/cart/items/{dishId:guid}`, `/api/orders/` | 110 s       | symptom          |
-| `MessagesFailing`         | `dishpatch-api`             | 1        | `status`                                                                           | 155 s       | symptom          |
-| `DeliveriesFallingBehind` | `dishpatch-dispatch-worker` | 1        |                                                                                    | 170 s       | symptom          |
-| `DeadLettersPresent`      | `dishpatch-api`             | 1        | `status-dlq`                                                                       | 240 s       | symptom          |
+| Alert                   | Service         | How many | Where                                                                                            | First after | Cause or symptom |
+| ----------------------- | --------------- | -------- | ------------------------------------------------------------------------------------------------ | ----------- | ---------------- |
+| `QueueReaderPaused`     | `dishpatch-api` | 1        | `status`                                                                                         | 55 s        | symptom          |
+| `DatabasePoolExhausted` | `dishpatch-api` | 1        |                                                                                                  | 70 s        | symptom          |
+| `ApiLatencyHigh`        | `dishpatch-api` | 1        | `/api/restaurants/`                                                                              | 80 s        | **cause**        |
+| `ApiLatencyHigh`        | `dishpatch-api` | 4        | `/api/cart/`, `/api/cart/items/{dishId:guid}`, `/api/restaurants/{id:guid}/menu`, `/api/orders/` | 80 s        | symptom          |
+| `QueueBacklog`          | `dishpatch-api` | 1        | `status`                                                                                         | 85 s        | symptom          |
+| `ApiErrorRateHigh`      | `dishpatch-api` | 4        | `/api/restaurants/`, `/api/cart/`, `/api/cart/items/{dishId:guid}`, `/api/orders/`               | 100 s       | symptom          |
 
 ## Measured
 
-|                                                  | before                    | during                   | after                     |
-| ------------------------------------------------ | ------------------------- | ------------------------ | ------------------------- |
-| requests to the API, per second                  | 19.8                      | 11.7                     | 21.9                      |
-| failed requests                                  | 402: 3                    | 500: 345                 | 402: 1, 409: 1, 500: 13   |
-| p95 of `GET /api/restaurants/`                   | <= 0.005 s                | > 10 s                   | > 10 s                    |
-| p95 of `GET /api/restaurants/{id:guid}/menu`     | <= 0.005 s                | <= 5 s                   | <= 0.005 s                |
-| p95 of `POST /api/orders/`                       | <= 0.5 s                  | > 10 s                   | <= 0.5 s                  |
-| payment calls                                    | approved: 90, declined: 3 | approved: 4, declined: 1 | approved: 85, declined: 1 |
-| database connections in use, highest             | 0 of 20                   | 20 of 20                 | 20 of 20                  |
-| messages in `status` / its dead letters, highest | 0 / 0                     | 15 / 0                   | 2 / 1                     |
-| p95 of a status message's wait in the queue      | <= 0.05 s                 | <= 10 s                  | <= 0.05 s                 |
-| orders that became `paid`                        | 46                        | 1                        | 43                        |
-| orders that became `preparing`                   | 44                        | 3                        | 42                        |
-| orders that became `delivered`                   | 42                        | 15                       | 30                        |
-| p95 from placed to `preparing`                   | <= 2.5 s                  | <= 10 s                  | <= 2.5 s                  |
-| menus from the cache                             | 642                       | 1218                     | 725                       |
-| the API's CPU, in processors                     | 0.15                      | 0.06                     | 0.11                      |
-| the API's memory, highest                        | 305 MB                    | 364 MB                   | 366 MB                    |
+|                                                    | before       | during      | after                     |
+| -------------------------------------------------- | ------------ | ----------- | ------------------------- |
+| requests to the API, per second                    | 19.7         | 11.4        | 22.1                      |
+| failed requests                                    | 0            | 500: 381    | 402: 1, 500: 31           |
+| p95 of `GET /api/restaurants/`                     | <= 0.01 s    | > 10 s      | > 10 s                    |
+| p95 of `GET /api/restaurants/{id:guid}/menu`       | <= 0.005 s   | <= 5 s      | <= 0.005 s                |
+| p95 of `POST /api/orders/`                         | <= 0.25 s    | > 10 s      | <= 0.25 s                 |
+| payment calls                                      | approved: 96 | approved: 6 | approved: 90, declined: 1 |
+| database connections in use, highest               | 1 of 20      | 20 of 20    | 20 of 20                  |
+| messages in `dispatch` / its dead letters, highest | 1 / 0        | 0 / 0       | 1 / 0                     |
+| messages in `status` / its dead letters, highest   | 0 / 0        | 20 / 0      | 18 / 0                    |
+| p95 of a status message's wait in the queue        | <= 0.05 s    | <= 120 s    | <= 10 s                   |
+| orders that became `paid`                          | 48           | 3           | 46                        |
+| orders that became `preparing`                     | 48           | 3           | 44                        |
+| orders that became `delivered`                     | 44           | 15          | 33                        |
+| p95 from placed to `preparing`                     | <= 2.5 s     | <= 10 s     | <= 2.5 s                  |
+| menus from the cache                               | 638          | 1149        | 717                       |
+| the API's CPU, in processors                       | 0.21         | 0.11        | 0.11                      |
+| the API's memory, highest                          | 304 MB       | 359 MB      | 362 MB                    |
 
 ## The real cause, and the chain
 
@@ -75,6 +76,6 @@ the checkout is a victim; the last change is the fault file.
 Switch the fault off; in real life: repair the query. Then check:
 
 - `db_client_connection_count{db_client_connection_state="used"}` falls from 20 to nearly 0.
-- **`status-dlq` is empty.** The status messages need the same pool, and in one of two runs some of them failed five times. Send them back.
+- The queue `status` is empty again. The consumer paused while no connection was free, so no message was lost: `status-dlq` stays empty.
 - The p95 of the list is some milliseconds again. The requests that already wait need some seconds more, so the first minute after the fix
   still looks bad.

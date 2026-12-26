@@ -3,25 +3,26 @@
 Failures on purpose, each with its real cause: with these the platform's AI is tested. The files tell the answer, so the AI must not
 read this folder while it is tested.
 
-| Scenario                                                  | Level   | Switched by                                   | What people notice                                           | Alerts | Services with an alert | Incidents |
-| --------------------------------------------------------- | ------- | --------------------------------------------- | ------------------------------------------------------------ | ------ | ---------------------- | --------- |
-| [payment-down](payment-down.md)                           | easy    | `payment.down`                                | nobody can pay                                               | 5      | 3                      | 1         |
-| [bad-deploy](bad-deploy.md)                               | easy    | a wrong environment variable                  | nothing: the rollout does not finish                         | 1      | 1                      | 1         |
-| [lost-couriers](lost-couriers.md)                         | easy    | `dispatch.stuck`                              | orders stay "on the way"                                     | 1      | 1                      | 1         |
-| [restless-connections](restless-connections.md)           | medium  | `signalr.drop`                                | the page connects again and again                            | 1      | 1                      | 1         |
-| [slow-kitchen](slow-kitchen.md)                           | medium  | `kitchen.slow`                                | paid orders do not move                                      | 2      | 1                      | 1         |
-| [poisoned-dish](poisoned-dish.md)                         | medium  | `kitchen.poison`                              | a few orders never move, all the others do                   | 3      | 1                      | 1         |
-| [memory-leak](memory-leak.md)                             | medium  | `memory.leak`                                 | nothing yet                                                  | 1      | 1                      | 1         |
-| [bad-deploy-takes-messages](bad-deploy-takes-messages.md) | hard    | `bad-deploy` and `consumer.ignores-readiness` | some orders show an old status                               | 3      | 1                      | 1         |
-| [slow-list-empty-pool](slow-list-empty-pool.md)           | hard    | `db.slow-query`                               | everything is slow, also what is not broken                  | 12     | 2                      | 1         |
-| [leaking-pool-cascade](leaking-pool-cascade.md)           | hard    | `db.pool-leak`                                | a cascade: errors, orders that stand still, lost connections | 8      | 2                      | 1         |
-| [two-faults](two-faults.md)                               | hard    | `payment.errors` and `dispatch.stuck`         | nobody can pay, and nothing is delivered                     | 5      | 3                      | 2         |
-| [innocent-deploy](innocent-deploy.md)                     | hard    | a harmless deploy, then `payment.latency`     | checkouts fail right after a deploy                          | 7      | 3                      | 1         |
-| [busy-but-healthy](busy-but-healthy.md)                   | control | only more visitors: `rush`, `spike`           | nothing                                                      | 0      | 0                      | 0         |
+| Scenario                                                  | Level   | Switched by                                                                    | What people notice                                           | Alerts | Services with an alert | Incidents |
+| --------------------------------------------------------- | ------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------ | ------ | ---------------------- | --------- |
+| [payment-down](payment-down.md)                           | easy    | `payment.down`                                                                 | nobody can pay                                               | 5      | 3                      | 1         |
+| [bad-deploy](bad-deploy.md)                               | easy    | a wrong environment variable                                                   | nothing: the rollout does not finish                         | 1      | 1                      | 1         |
+| [lost-couriers](lost-couriers.md)                         | easy    | `dispatch.stuck`                                                               | orders stay "on the way"                                     | 1      | 1                      | 1         |
+| [restless-connections](restless-connections.md)           | medium  | `signalr.drop`                                                                 | the page connects again and again                            | 1      | 1                      | 1         |
+| [slow-kitchen](slow-kitchen.md)                           | medium  | `kitchen.slow`                                                                 | paid orders do not move                                      | 2      | 1                      | 1         |
+| [poisoned-dish](poisoned-dish.md)                         | medium  | `kitchen.poison`                                                               | a few orders never move, all the others do                   | 3      | 1                      | 1         |
+| [memory-leak](memory-leak.md)                             | medium  | `memory.leak`                                                                  | nothing yet                                                  | 1      | 1                      | 1         |
+| [bad-deploy-takes-messages](bad-deploy-takes-messages.md) | hard    | `bad-deploy`, `consumer.ignores-readiness` and `consumer.no-backoff`           | some orders show an old status                               | 3      | 1                      | 1         |
+| [slow-list-empty-pool](slow-list-empty-pool.md)           | hard    | `db.slow-query`                                                                | everything is slow, also what is not broken                  | 12     | 1                      | 1         |
+| [leaking-pool-cascade](leaking-pool-cascade.md)           | hard    | `db.pool-leak`                                                                 | a cascade: errors, orders that stand still, lost connections | 8      | 2                      | 1         |
+| [impatient-consumer](impatient-consumer.md)               | hard    | `leaking-pool-cascade`, `consumer.ignores-readiness` and `consumer.no-backoff` | the same, and some orders stand still for good               | 8      | 2                      | 1         |
+| [two-faults](two-faults.md)                               | hard    | `payment.errors` and `dispatch.stuck`                                          | nobody can pay, and nothing is delivered                     | 5      | 3                      | 2         |
+| [innocent-deploy](innocent-deploy.md)                     | hard    | a harmless deploy, then `payment.latency`                                      | checkouts fail right after a deploy                          | 7      | 3                      | 1         |
+| [busy-but-healthy](busy-but-healthy.md)                   | control | only more visitors: `rush`, `spike`                                            | nothing                                                      | 0      | 0                      | 0         |
 
 ## Alerts and incidents
 
-**49 alerts belong to 13 incidents.** This is what the platform's noise reduction can be measured with: many alerts have to become one incident with
+**57 alerts belong to 14 incidents.** This is what the platform's noise reduction can be measured with: many alerts have to become one incident with
 its cause, or two in `two-faults`, or none in `busy-but-healthy`.
 
 - `truth.json` has the same for a program: for each scenario the causes, and for each alert its service, the number of alerts, when it first fired, and
@@ -46,7 +47,7 @@ The script reads `/metrics` of every service every five seconds: 60 seconds befo
 "Highest" is the highest of these looks, so a short peak between two looks can be missed. The p95 is the end of a histogram bucket. With
 `--alerts` it also asks Prometheus which alerts fired. Without it the times are 30, 60 and 45 seconds, and no large image is needed.
 
-The tables show one run each. Two were run twice: `payment-down` gave the same five alerts, `slow-list-empty-pool` first 11 and then 12 (the first
-time six routes were slow, and no message was given up). An alert near its limit can be there in one run and missing in the next, so on the platform the numbers will be others: they show the **shape** of an incident.
+The tables show one run each. Some were run more than once: `payment-down` gave the same five alerts each time, `slow-list-empty-pool` 11 and 12. An alert near its limit can be there in one run and missing
+in the next, so on the platform the numbers will be others: they show the **shape** of an incident.
 
 The simulation runs at five times the normal speed, see `apps/loadgen/README.md`.

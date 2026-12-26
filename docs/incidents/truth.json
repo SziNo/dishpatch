@@ -197,31 +197,34 @@
     "causes": [
       {
         "service": "dishpatch-api",
-        "what": "the new version has a wrong database host, and takes messages although it is not ready"
+        "what": "the new version has a wrong database host, takes messages although it is not ready, and uses up their tries"
       }
     ],
     "alertCount": 3,
     "services": ["dishpatch-api"],
     "alerts": [
       {
-        "alert": "QueueBacklog",
-        "service": "dishpatch-api",
-        "count": 1,
-        "firstSeconds": 75,
-        "role": "symptom"
-      },
-      {
         "alert": "MessagesFailing",
         "service": "dishpatch-api",
         "count": 1,
-        "firstSeconds": 85,
+        "where": ["status"],
+        "firstSeconds": 81,
         "role": "cause"
+      },
+      {
+        "alert": "QueueBacklog",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["status"],
+        "firstSeconds": 86,
+        "role": "symptom"
       },
       {
         "alert": "DeadLettersPresent",
         "service": "dishpatch-api",
         "count": 1,
-        "firstSeconds": 165,
+        "where": ["status-dlq"],
+        "firstSeconds": 166,
         "role": "symptom"
       }
     ]
@@ -235,8 +238,16 @@
       }
     ],
     "alertCount": 12,
-    "services": ["dishpatch-api", "dishpatch-dispatch-worker"],
+    "services": ["dishpatch-api"],
     "alerts": [
+      {
+        "alert": "QueueReaderPaused",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["status"],
+        "firstSeconds": 55,
+        "role": "symptom"
+      },
       {
         "alert": "DatabasePoolExhausted",
         "service": "dishpatch-api",
@@ -255,13 +266,22 @@
       {
         "alert": "ApiLatencyHigh",
         "service": "dishpatch-api",
-        "count": 3,
+        "count": 4,
         "where": [
           "/api/cart/",
           "/api/cart/items/{dishId:guid}",
+          "/api/restaurants/{id:guid}/menu",
           "/api/orders/"
         ],
         "firstSeconds": 80,
+        "role": "symptom"
+      },
+      {
+        "alert": "QueueBacklog",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["status"],
+        "firstSeconds": 85,
         "role": "symptom"
       },
       {
@@ -274,30 +294,7 @@
           "/api/cart/items/{dishId:guid}",
           "/api/orders/"
         ],
-        "firstSeconds": 110,
-        "role": "symptom"
-      },
-      {
-        "alert": "MessagesFailing",
-        "service": "dishpatch-api",
-        "count": 1,
-        "where": ["status"],
-        "firstSeconds": 155,
-        "role": "symptom"
-      },
-      {
-        "alert": "DeliveriesFallingBehind",
-        "service": "dishpatch-dispatch-worker",
-        "count": 1,
-        "firstSeconds": 170,
-        "role": "symptom"
-      },
-      {
-        "alert": "DeadLettersPresent",
-        "service": "dishpatch-api",
-        "count": 1,
-        "where": ["status-dlq"],
-        "firstSeconds": 240,
+        "firstSeconds": 100,
         "role": "symptom"
       }
     ]
@@ -341,7 +338,7 @@
         "service": "dishpatch-api",
         "count": 1,
         "where": ["/api/restaurants/"],
-        "firstSeconds": 120,
+        "firstSeconds": 115,
         "role": "symptom"
       },
       {
@@ -349,7 +346,14 @@
         "service": "dishpatch-api",
         "count": 1,
         "where": ["/api/restaurants/"],
-        "firstSeconds": 120,
+        "firstSeconds": 115,
+        "role": "symptom"
+      },
+      {
+        "alert": "LiveConnectionsUnstable",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 125,
         "role": "symptom"
       },
       {
@@ -361,17 +365,84 @@
         "role": "symptom"
       },
       {
+        "alert": "DeliveriesFallingBehind",
+        "service": "dishpatch-dispatch-worker",
+        "count": 1,
+        "firstSeconds": 165,
+        "role": "symptom"
+      }
+    ]
+  },
+  "impatient-consumer": {
+    "incidents": 1,
+    "causes": [
+      {
+        "service": "dishpatch-api",
+        "what": "database connections are taken from the pool and never given back"
+      }
+    ],
+    "alertCount": 8,
+    "services": ["dishpatch-api", "dishpatch-dispatch-worker"],
+    "alerts": [
+      {
+        "alert": "DatabasePoolExhausted",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 101,
+        "role": "cause"
+      },
+      {
+        "alert": "ApiErrorRateHigh",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["/api/restaurants/"],
+        "firstSeconds": 111,
+        "role": "symptom"
+      },
+      {
+        "alert": "ApiLatencyHigh",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["/api/restaurants/"],
+        "firstSeconds": 111,
+        "role": "symptom"
+      },
+      {
+        "alert": "QueueBacklog",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["status"],
+        "firstSeconds": 116,
+        "role": "symptom"
+      },
+      {
         "alert": "LiveConnectionsUnstable",
         "service": "dishpatch-api",
         "count": 1,
-        "firstSeconds": 130,
+        "firstSeconds": 121,
+        "role": "symptom"
+      },
+      {
+        "alert": "MessagesFailing",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["status"],
+        "firstSeconds": 121,
         "role": "symptom"
       },
       {
         "alert": "DeliveriesFallingBehind",
         "service": "dishpatch-dispatch-worker",
         "count": 1,
-        "firstSeconds": 170,
+        "firstSeconds": 171,
+        "role": "symptom"
+      },
+      {
+        "alert": "DeadLettersPresent",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["status-dlq"],
+        "firstSeconds": 226,
         "role": "symptom"
       }
     ]

@@ -122,6 +122,68 @@ public sealed class KitchenTests(DemoDatabase demo) : IAsyncLifetime
         Assert.InRange(System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalSeconds, 2.9, 25);
     }
 
+    /// <summary>
+    /// A lock on the table: the worker is ready, because the database answers, but no message can be
+    /// handled. PostgreSQL ends each try after a second.
+    /// </summary>
+    [Fact]
+    public async Task A_message_waits_for_a_dependency_without_using_up_its_tries()
+    {
+        using var faults = new FaultFolder();
+        var worker = await Serve(faults: faults, lockTimeout: true);
+        var (patient, given) = (Guid.NewGuid(), Guid.NewGuid());
+        await Eventually.True(async () => (await worker.Management.GetAsync("/readyz", Cancel)).IsSuccessStatusCode);
+        await using (await demo.Database.Lock("kitchen.tickets", Cancel))
+        {
+            await _queues.Send("kitchen", "order.paid", Paid(patient));
+            await Eventually.True(async () => await worker.Metric("dishpatch_messages_processed_total", "result=\"postponed\"") >= 7);
+            Assert.Equal(1, await worker.Metric("dishpatch_queue_paused", "queue=\"kitchen\""));
+            Assert.Equal(0, await _queues.Depth("kitchen-dlq"));
+
+            // It takes nothing new meanwhile.
+            await _queues.Send("kitchen", "order.paid", Paid(given));
+            await Task.Delay(TimeSpan.FromSeconds(7), Cancel); // a receive that was already running ends
+            await _queues.Send("kitchen", "order.paid", Paid(Guid.NewGuid()));
+            await Task.Delay(TimeSpan.FromSeconds(2), Cancel);
+            Assert.InRange(await _queues.Depth("kitchen"), 1, 2);
+        }
+
+        await _queues.Receive("dispatch", Of(patient), 1);
+        await Eventually.True(async () => await worker.Metric("dishpatch_queue_paused", "queue=\"kitchen\"") == 0);
+        Assert.Equal(0, await _queues.Depth("kitchen-dlq"));
+        Assert.DoesNotContain("\"attempt\":1", worker.Output, StringComparison.Ordinal);
+
+        // The fault brings the old mistake back: five quick tries, and a good message is a dead letter.
+        await faults.Switch(worker, "consumer.no-backoff", """, "service": "dishpatch-kitchen-worker" """);
+        await using (await demo.Database.Lock("kitchen.tickets", Cancel))
+        {
+            await _queues.Send("kitchen", "order.paid", Paid(Guid.NewGuid()));
+            await Eventually.True(async () => await _queues.Depth("kitchen-dlq") == 1);
+        }
+    }
+
+    [Fact]
+    public async Task A_message_is_not_kept_for_ever_and_a_stop_gives_it_back()
+    {
+        await _queues.HideFor("kitchen", 120);
+        var first = await Serve(lockTimeout: true, holdSeconds: 3);
+        var order = Guid.NewGuid();
+        ServiceProcess second;
+        await using (await demo.Database.Lock("kitchen.tickets", Cancel))
+        {
+            await _queues.Send("kitchen", "order.paid", Paid(order));
+            await Eventually.True(() => first.Output.Contains("\"attempt\":1", StringComparison.Ordinal));
+            await first.Terminate();
+
+            second = await Serve(lockTimeout: true);
+            await Eventually.True(async () => await second.Metric("dishpatch_messages_processed_total", "result=\"postponed\"") >= 1);
+            Assert.Equal(0, await second.Terminate());
+        }
+
+        await Serve(); // the message would be hidden for 120 seconds if the last one had not given it back
+        await _queues.Receive("dispatch", Of(order), 1, seconds: 30);
+    }
+
     [Fact]
     public async Task Three_workers_never_do_a_step_twice()
     {
@@ -232,7 +294,7 @@ public sealed class KitchenTests(DemoDatabase demo) : IAsyncLifetime
 
     private Task<List<string>> Sql(string sql) => demo.Database.Query("dishpatch_kitchen", sql, Cancel);
 
-    private async Task<ServiceProcess> Serve(int speed = 100, string? kitchenUrl = null, int? staffWait = null, FaultFolder? faults = null, int retrySeconds = 0)
+    private async Task<ServiceProcess> Serve(int speed = 100, string? kitchenUrl = null, int? staffWait = null, FaultFolder? faults = null, int retrySeconds = 0, bool lockTimeout = false, int? holdSeconds = null)
     {
         var settings = demo.Database.Settings("DISHPATCH_DB_PASSWORD", "dishpatch_kitchen");
         foreach (var (name, value) in _queues.Settings("kitchen", "dispatch", "status"))
@@ -241,6 +303,12 @@ public sealed class KitchenTests(DemoDatabase demo) : IAsyncLifetime
         }
 
         settings["DISHPATCH_QUEUE_RETRY_SECONDS"] = $"{retrySeconds}";
+        settings["DISHPATCH_QUEUE_HOLD_SECONDS"] = $"{holdSeconds}";
+        if (lockTimeout)
+        {
+            settings["PGOPTIONS"] = "-c lock_timeout=1000"; // read by Npgsql itself
+        }
+
         settings["DISHPATCH_SIMULATION_SPEED"] = $"{speed}";
         foreach (var (name, value) in faults?.Settings ?? [])
         {

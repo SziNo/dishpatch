@@ -102,6 +102,7 @@ file; each takes its own faults from it:
 | `threadpool.starvation`      | `api`                                          | `share` (1), `delayMs` (2000)  | a request blocks its thread and does nothing                   |
 | `signalr.drop`               | `api`                                          | `share` (0.5), `perMinute` (6) | so many times a minute, a share of the live connections is cut |
 | `consumer.ignores-readiness` | `api` or a worker, `service` (`dishpatch-api`) |                                | a copy that is not ready takes messages all the same           |
+| `consumer.no-backoff`        | `api` or a worker, `service` (`dishpatch-api`) |                                | a dependency that is away uses up the tries of the messages    |
 | `kitchen.poison`             | `kitchen-worker`                               | `dishId` (required)            | an order with this dish fails until it is a dead letter        |
 | `kitchen.slow`               | `kitchen-worker`                               | `share` (1), `delayMs` (20000) | a message takes long                                           |
 | `dispatch.stuck`             | `dispatch-worker`                              |                                | couriers on the way never arrive                               |
@@ -130,6 +131,9 @@ file; each takes its own faults from it:
   Every copy of the service runs a relay that sends the rows and marks them. Sent rows are deleted after a day.
 - **Receiving:** two loops, up to ten messages each. A message is deleted after it was handled. After a failure it comes back after
   5, 10, 20 and 40 seconds, and the fifth failure sends it to the dead-letter queue.
+- **A dependency that is away** (no connection, a timeout, a full pool, a refused password) is not the message's fault. The consumer pauses: it takes nothing new, keeps the messages
+  it has, hides them from the others, and tries one of them again after 5, 10, 20 and then 30 seconds. This uses up no try. After `DISHPATCH_QUEUE_HOLD_SECONDS` it gives a
+  message back to SQS.
 - **Readiness:** a copy whose `/readyz` fails takes no messages, and goes on when it is ready again. It looks once a second. A receive that is
   already running (5 seconds at most) is not cut off, so a few messages can still fail in the first moments of an outage.
 - **The trace** goes along in the attribute `traceparent`, through the outbox too, so one order is one trace.
@@ -143,22 +147,23 @@ A queue needs a visibility timeout of 30 seconds and a redrive policy with `maxR
 | `DISHPATCH_QUEUE_KITCHEN_URL`, `DISHPATCH_QUEUE_DISPATCH_URL`, `DISHPATCH_QUEUE_STATUS_URL` | required     | the queues the service uses; the region and the endpoint come from the URL |
 | the same with `_DLQ_URL`                                                                    | not measured | the dead-letter queue of the queue the service reads, for its depth        |
 | `DISHPATCH_QUEUE_RETRY_SECONDS`                                                             | `5`          | the wait after the first failure; it doubles                               |
+| `DISHPATCH_QUEUE_HOLD_SECONDS`                                                              | `180`        | how long a message is kept while a dependency is away; 0 switches this off |
 
 The credentials come from the AWS SDK's default chain. A service needs `sqs:SendMessage` on the queues it writes to;
 `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:ChangeMessageVisibility` and `sqs:GetQueueAttributes` on the one it reads; and
 `sqs:GetQueueAttributes` on that one's dead-letter queue. `api` also needs `sqs:GetQueueAttributes` on all three queues and their
 dead-letter queues.
 
-| Metric                                           | Labels                                   | Meaning                                                                          |
-| ------------------------------------------------ | ---------------------------------------- | -------------------------------------------------------------------------------- |
-| `dishpatch_messages_published_total`             | `queue`, `type`                          | sent                                                                             |
-| `dishpatch_messages_processed_total`             | `queue`, `type`, `result`: `ok`, `error` | handled; every failed attempt counts                                             |
-| `dishpatch_message_duration_seconds` (histogram) | `queue`, `result`                        | the handling of one message                                                      |
-| `dishpatch_message_wait_seconds` (histogram)     | `queue`                                  | from the sending to the first attempt                                            |
-| `dishpatch_queue_messages`                       | `queue`, `state`: `visible`, `in_flight` | the depth of the queue the service reads; its dead-letter queue is `<queue>-dlq` |
-| `dishpatch_queue_oldest_age_seconds`             | `queue`                                  | the age of the oldest waiting message at most: an estimate                       |
-| `dishpatch_queue_paused`                         | `queue`                                  | 1 while this copy takes no messages because it is not ready                      |
-| `dishpatch_outbox_messages`                      |                                          | rows that are not sent yet                                                       |
-| `dishpatch_outbox_oldest_age_seconds`            |                                          | the age of the oldest of them                                                    |
+| Metric                                           | Labels                                                | Meaning                                                                               |
+| ------------------------------------------------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `dishpatch_messages_published_total`             | `queue`, `type`                                       | sent                                                                                  |
+| `dishpatch_messages_processed_total`             | `queue`, `type`, `result`: `ok`, `postponed`, `error` | handled; every failed attempt counts. `postponed`: a dependency was away              |
+| `dishpatch_message_duration_seconds` (histogram) | `queue`, `result`                                     | the handling of one message                                                           |
+| `dishpatch_message_wait_seconds` (histogram)     | `queue`                                               | from the sending to the first attempt                                                 |
+| `dishpatch_queue_messages`                       | `queue`, `state`: `visible`, `in_flight`              | the depth of the queue the service reads; its dead-letter queue is `<queue>-dlq`      |
+| `dishpatch_queue_oldest_age_seconds`             | `queue`                                               | the age of the oldest waiting message at most: an estimate                            |
+| `dishpatch_queue_paused`                         | `queue`                                               | 1 while this copy takes no messages: it is not ready, or a dependency does not answer |
+| `dishpatch_outbox_messages`                      |                                                       | rows that are not sent yet                                                            |
+| `dishpatch_outbox_oldest_age_seconds`            |                                                       | the age of the oldest of them                                                         |
 
 The depths, the ages and the outbox describe something shared, so every copy reports the same number: use `max`, not `sum`.

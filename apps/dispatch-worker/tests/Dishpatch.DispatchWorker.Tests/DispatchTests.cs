@@ -75,11 +75,11 @@ public sealed class DispatchTests(DemoDatabase demo) : IAsyncLifetime
         await _queues.Receive("status", body => body.GetProperty("orderId").GetGuid() == first, 3);
         Assert.Equal(0, await worker.Metric("dishpatch_queue_paused", "queue=\"dispatch\""));
 
-        // The fault brings the old mistake back: the message is taken, and lost for a time.
+        // The fault brings the old mistake back: the message is taken, and hidden from the others for a time.
         await faults.Switch(worker, "consumer.ignores-readiness", """, "service": "dishpatch-dispatch-worker" """);
         await database.Cut();
         await _queues.Send("dispatch", "order.ready", new { orderId = second });
-        await Eventually.True(() => worker.Output.Contains("attempt 1", StringComparison.Ordinal));
+        await Eventually.True(async () => await _queues.Depth("dispatch") == 0);
         Assert.False(await Ready(worker));
 
         static async Task<bool> Ready(ServiceProcess worker)

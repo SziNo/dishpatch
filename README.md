@@ -9,26 +9,35 @@ switched on from configuration, and a catalog of incidents with their known caus
 
 ## Status
 
-Work in progress, built phase by phase. Each phase is one or two pull requests.
+The phases A0 to A11 built the system. Part B makes it a better target for testing an AIOps platform. Each phase is one or two pull requests.
 
-| Phase | What                                                                          | Status |
-| ----- | ----------------------------------------------------------------------------- | ------ |
-| A0    | the repository, the docs                                                      | done   |
-| A1    | the .NET skeleton, `api` with its image, minimal CI, the ruleset's checks     | done   |
-| A2    | data model, migrations, the setup SQL and the database roles, `seed-demo`     | done   |
-| A3    | sign-in, Keycloak, roles, staff and their restaurant                          | done   |
-| A4a   | restaurants, menus with the cache, the admin API                              | done   |
-| A4b   | cart, checkout, `payment-provider`, the resilient payment call                | done   |
-| A5a   | the outbox and its relay, the queues, `kitchen-worker`                        | done   |
-| A5b   | `dispatch-worker`, the order board API, one order as one trace                | done   |
-| A6    | live tracking with SignalR and the Valkey backplane                           | done   |
-| A7    | frontend: sign-in, restaurants, menu, cart, checkout, the OpenAPI drift check | done   |
-| A8    | frontend: live tracking, the order board, the admin area                      | done   |
-| A9a   | fault injection in every service                                              | done   |
-| A9b   | the load generator, the first incident scenarios                              | done   |
-| A10a  | a copy that is not ready takes no messages; the Dependabot alerts             | done   |
-| A10b  | the full local stack with observability, the complete CI, measurements        | done   |
-| A11   | the incident catalog, the runbooks, the "Before the platform" list            | done   |
+| Phase | What                                                                          | Status      |
+| ----- | ----------------------------------------------------------------------------- | ----------- |
+| A0    | the repository, the docs                                                      | done        |
+| A1    | the .NET skeleton, `api` with its image, minimal CI, the ruleset's checks     | done        |
+| A2    | data model, migrations, the setup SQL and the database roles, `seed-demo`     | done        |
+| A3    | sign-in, Keycloak, roles, staff and their restaurant                          | done        |
+| A4a   | restaurants, menus with the cache, the admin API                              | done        |
+| A4b   | cart, checkout, `payment-provider`, the resilient payment call                | done        |
+| A5a   | the outbox and its relay, the queues, `kitchen-worker`                        | done        |
+| A5b   | `dispatch-worker`, the order board API, one order as one trace                | done        |
+| A6    | live tracking with SignalR and the Valkey backplane                           | done        |
+| A7    | frontend: sign-in, restaurants, menu, cart, checkout, the OpenAPI drift check | done        |
+| A8    | frontend: live tracking, the order board, the admin area                      | done        |
+| A9a   | fault injection in every service                                              | done        |
+| A9b   | the load generator, the first incident scenarios                              | done        |
+| A10a  | a copy that is not ready takes no messages; the Dependabot alerts             | done        |
+| A10b  | the full local stack with observability, the complete CI, measurements        | done        |
+| A11   | the incident catalog, the runbooks, the "Before the platform" list            | done        |
+| B1    | a consumer that pauses when a dependency is away                              | done        |
+| B2    | change events, the offline dataset of incidents                               | not started |
+| B3    | the format of a diagnosis, the scorer                                         | not started |
+| B4    | a day's traffic, slow and flapping faults                                     | not started |
+| B5    | the service catalog, SLOs as code                                             | not started |
+| B6    | prompt injection                                                              | not started |
+| B7    | a bad release                                                                 | not started |
+| B8    | a noisy neighbour                                                             | not started |
+| B9    | scenarios only for the platform                                               | not started |
 
 ## Stack
 

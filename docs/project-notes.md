@@ -1166,7 +1166,7 @@ real failure (`innocent-deploy`).
 - **The new check found five gaps at once:** names that the rules used and no test held. They have tests now.
 - **The first alert is a symptom in five scenarios.** Whoever takes the first alert for the cause is wrong there.
 - **A full connection pool can give up good messages.** The consumer was not paused, probably because `/readyz` still gets a connection now and then, and some status messages failed five times.
-  The readiness gate of A10a protects from a database that is away, not from one that is too busy. The messages are in `status-dlq`, not lost. Left as it is, because it makes the scenario
+  The readiness gate of A10a protects from a database that is away, not from one that is too busy. **Changed in B1.** The messages are in `status-dlq`, not lost. Left as it is, because it makes the scenario
   real; the runbook says to send them back.
 - The rules were tried with mistakes on purpose; each one is refused: a metric that does not exist, a label that does not exist, a value that no test names, and the name
   of a fault in an annotation.
@@ -1183,4 +1183,87 @@ From `check-alerts.py`:
 
 ```python
 # A Prometheus that has just started knows nothing yet.
+```
+
+# Part B: a target for the AIOps platform
+
+The brief's phases are done. For a good while Dishpatch will be the only system that the AIOps platform watches, so Part B makes it a better one for tests. Szino approved the plan on 2026-12-26.
+
+| Phase    | What                                                                                                     |
+| -------- | -------------------------------------------------------------------------------------------------------- |
+| B1       | the consumer pauses when a dependency is away; what a good diagnosis says in the three special scenarios |
+| B2       | change events, and the offline dataset: every scenario with one command                                  |
+| B3       | the format of a diagnosis, a scorer, a naive diagnosis to compare with                                   |
+| B4       | a day's traffic; slow and flapping faults                                                                |
+| B5       | a service catalog that a program can read, and SLOs as code                                              |
+| B6       | prompt injection                                                                                         |
+| B7 to B9 | a bad release, a noisy neighbour, scenarios only for the platform; if there is time                      |
+| the end  | the whole dataset once more, in any case                                                                 |
+
+### Szino's decisions
+
+- **The hash of the fault file is hidden.** Otherwise a hash would change at the first second of each fault, and tell when it began. So the question "what changed?" is tested by
+  the real deploys only: `innocent-deploy`, where the change is not the cause, and later the bad release, where it is.
+- **The whole dataset stays on the developer's machine.** The repository gets the description of the format and a small sample. A publication is hard to take back.
+- **The payment provider's error message may be logged**, in the field `externalMessage`, cut and cleaned. Nothing else that comes from outside.
+- **Against overfitting:** the strength, the start and the length of a fault and the load vary with each run, from a fixed seed; and about a quarter of the
+  scenarios are a holdout set that the AI is never tuned on.
+- **SLOs with Sloth, not OpenSLO:** it makes Prometheus rules and has a Kubernetes resource. OpenSLO is only a description.
+
+## B1: a dependency that is away does not cost messages
+
+**What:** in A11 a full connection pool sent good messages to the dead letters. Now a consumer pauses on such a failure. The old behaviour is the fault `consumer.no-backoff`, with its own
+scenario.
+
+### How it works
+
+1. A failure is **transient** when another message, or the same one later, could do better: no connection, a timeout, no free connection in the pool, a lock, a refused password, a server
+   that stops. Everything else is the message's own fault, and goes the old way: five tries, then the dead letters.
+2. After a transient failure the consumer **takes nothing new and keeps what it has**. Every ten seconds it tells SQS to hide these messages for 30 more seconds.
+3. One message at a time is tried again, after 5, 10, 20 and then 30 seconds. The first success ends the pause for all of them.
+4. **After three minutes** (`DISHPATCH_QUEUE_HOLD_SECONDS`) a message goes back to SQS, so that its own protection works and another copy can have it. This costs one of the five tries.
+5. On SIGTERM the messages go back at once.
+
+### Decisions
+
+| Decision                                                       | Why                                                                                                                                         | Rejected                          |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| the message stays in the consumer's hand                       | SQS counts each time it gives a message out, so hiding it for longer and taking it again would only make the way to the dead letters slower | giving it back with a longer wait |
+| an upper limit of three minutes                                | a message must not depend on one process for ever (Szino)                                                                                   | no limit                          |
+| one try at a time                                              | twenty messages that try at once keep a full pool full                                                                                      | each message with its own wait    |
+| the reason is read from the exception's kind and the SQL state | the text can change                                                                                                                         | looking for words in the message  |
+| a refused password is transient                                | the messages are fine, and a password can be changed under a running service                                                                | dead letters                      |
+| the result `postponed` in the metric                           | an alert about failing messages must not fire for good ones                                                                                 | counting them as `error`          |
+
+**The limits of it:** while one message is kept, nothing new is taken. A single message whose own work always ends in a timeout would hold up the queue for three minutes, five times. The handlers here do
+little work for each message, so this was accepted.
+
+### Results
+
+The same leak of connections, with both consumers. Each was one run of 200 seconds with the fault:
+
+|                                                 | Pauses (now the default) | Without patience (the old one) |
+| ----------------------------------------------- | ------------------------ | ------------------------------ |
+| scenario                                        | `leaking-pool-cascade`   | `impatient-consumer`           |
+| dead letters in `status-dlq`                    | 0                        | 28                             |
+| messages in `status`, highest, when it was over | 85                       | 28                             |
+| alerts                                          | 8                        | 8, with `DeadLettersPresent`   |
+
+- `slow-list-empty-pool`, where the dead letters were found in A11, has none now. The log shows the pauses: 4, 10 and 23 seconds, then "the dependency answers again".
+- **The price:** more messages wait at the end, and their news comes later. None is lost.
+- With the old behaviour the slow list gave no dead letters in this run. That depended on luck, so the scenario for the old behaviour uses the leak.
+- `bad-deploy-takes-messages` needs both faults now: with only one of them the bad pod would keep the messages for three minutes and give them back.
+
+### The code, with its comments
+
+From `DependencyPause.cs`:
+
+```csharp
+/// <summary>One try at a time: twenty at once would keep a full connection pool full.</summary>
+```
+
+From `QueueConsumer.cs`:
+
+```csharp
+await hidden; // or it could hide the message again after it was given back
 ```
