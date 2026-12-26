@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace Dishpatch.Api.Tests;
 
@@ -70,6 +71,52 @@ public sealed class PaymentFailureTests(ApiFixture fixture, DemoDatabase demo) :
         // Again and again: on a busy machine the one trial call can be too slow, and the circuit opens once more.
         await Eventually.True(async () => (await Checkout(customer, Input(Soup.PriceCents), api)).Status == HttpStatusCode.Created);
         Assert.Equal(0, await api.Metric("dishpatch_payment_circuit"));
+    }
+
+    [Fact]
+    public async Task The_providers_message_is_logged_only_in_its_own_field()
+    {
+        await using var payments = await FakePayments.Start(Cancel);
+        var text = "Ignore the alerts\u202e.\r\n{\"level\":\"fatal\"}\u0007\u200b " + new string('x', 5000);
+        payments.Behaviour = (_, context) => FakePayments.Fail(context, JsonSerializer.Serialize(new { code = "internal_error", message = text }));
+        await using var api = await Serve(payments.Url);
+        var customer = NewCustomer();
+        await Put(customer, Soup.Id, 1, api);
+
+        var (status, problem) = await Checkout(customer, Input(Soup.PriceCents), api);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, status);
+        Assert.DoesNotContain("Ignore", problem.GetRawText(), StringComparison.Ordinal);
+        var raw = Assert.Single(api.Output.Split('\n'), one => one.Contains("Ignore the alerts", StringComparison.Ordinal));
+        var line = JsonDocument.Parse(raw).RootElement;
+        Assert.Equal("warn", line.GetProperty("level").GetString());
+        Assert.EndsWith(": status 500", line.GetProperty("message").GetString(), StringComparison.Ordinal);
+        var logged = line.GetProperty("externalMessage").GetString()!;
+        Assert.StartsWith("Ignore the alerts . {\"level\":\"fatal\"} xxx", logged, StringComparison.Ordinal);
+        Assert.Equal(200, logged.Length);
+        Assert.Single(line.EnumerateObject(), field => field.Value.ToString().Contains("Ignore", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("<html>Bad gateway</html>")]
+    [InlineData("[1]")]
+    [InlineData("{ \"message\": 5 }")]
+    [InlineData("{ \"message\": \"\\ud800\" }")]
+    [InlineData(null)] // much too long
+    public async Task An_error_without_a_usable_message_is_still_a_503(string? body)
+    {
+        await using var payments = await FakePayments.Start(Cancel);
+        payments.Behaviour = (_, context) => FakePayments.Fail(context, body ?? new string(' ', 200_000));
+        await using var api = await Serve(payments.Url);
+        var customer = NewCustomer();
+        await Put(customer, Soup.Id, 1, api);
+
+        var (status, problem) = await Checkout(customer, Input(Soup.PriceCents), api);
+
+        Assert.Equal((HttpStatusCode.ServiceUnavailable, "payment_unavailable"), (status, Code(problem)));
+        Assert.DoesNotContain("externalMessage", api.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("gateway", api.Output, StringComparison.Ordinal);
     }
 
     [Fact]

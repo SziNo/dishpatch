@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Dishpatch.Data;
 using Dishpatch.Data.Model;
+using Dishpatch.Shared.Logging;
 using Microsoft.Extensions.Http.Resilience;
 using Polly;
 using Polly.CircuitBreaker;
@@ -58,7 +59,7 @@ internal sealed partial class PaymentClient(HttpClient http, ILogger<PaymentClie
                 return true;
             }
 
-            Unavailable(logger, orderId, $"status {(int)response.StatusCode}");
+            Refused(logger, orderId, response.StatusCode, await MessageOf(response, cancel));
         }
         catch (Exception exception) when (exception is TimeoutRejectedException or HttpRequestException or BrokenCircuitException)
         {
@@ -86,7 +87,7 @@ internal sealed partial class PaymentClient(HttpClient http, ILogger<PaymentClie
                     : new PaymentResult(null, answer?.Code == "insufficient_funds" ? PaymentFailure.InsufficientFunds : PaymentFailure.Declined);
             }
 
-            Unavailable(logger, orderId, $"status {(int)response.StatusCode}");
+            Refused(logger, orderId, response.StatusCode, await MessageOf(response, cancel));
         }
         catch (TimeoutRejectedException)
         {
@@ -101,6 +102,39 @@ internal sealed partial class PaymentClient(HttpClient http, ILogger<PaymentClie
         return new PaymentResult(null, PaymentFailure.Unavailable);
     }
 
+    /// <summary>The provider's own words about its error. For the log only: no customer sees them, and nothing is decided with them.</summary>
+    private static async Task<string?> MessageOf(HttpResponseMessage response, CancellationToken cancel)
+    {
+        try
+        {
+            using var body = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancel), cancellationToken: cancel);
+            return body.RootElement.ValueKind == JsonValueKind.Object
+                && body.RootElement.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.String
+                    ? ExternalText.Clean(message.GetString())
+                    : null;
+        }
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
+        {
+            return null; // Empty, a page of a proxy, or a text with broken characters: the status has to be enough.
+        }
+    }
+
+    private static void Refused(ILogger logger, Guid orderId, HttpStatusCode status, string? externalMessage)
+    {
+        if (externalMessage is null)
+        {
+            Unavailable(logger, orderId, $"status {(int)status}");
+        }
+        else
+        {
+            Refused(logger, orderId, $"status {(int)status}", externalMessage);
+        }
+    }
+
+    // externalMessage is a field of its own on purpose, and not a part of the message: its name says that nobody can trust it.
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No answer from the payment provider for order {OrderId}: {Reason}")]
+    private static partial void Refused(ILogger logger, Guid orderId, string reason, string externalMessage);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "No answer from the payment provider for order {OrderId}: {Reason}")]
     private static partial void Unavailable(ILogger logger, Guid orderId, string reason);
 
@@ -114,7 +148,11 @@ internal static class PaymentExtensions
         var circuit = new CircuitBreakerStateProvider();
         PaymentMetrics.Watch(circuit);
         services.AddTransient<PaymentMetrics.AttemptCounter>();
-        services.AddHttpClient<PaymentClient>(client => client.BaseAddress = new Uri(settings.Url.OriginalString.TrimEnd('/') + "/"))
+        services.AddHttpClient<PaymentClient>(client =>
+            {
+                client.BaseAddress = new Uri(settings.Url.OriginalString.TrimEnd('/') + "/");
+                client.MaxResponseContentBufferSize = 64 * 1024; // its answers are small, and it must not fill our memory
+            })
             .AddResilienceHandler("payment", pipeline =>
             {
                 // The "Http..." options matter: Polly's general ones do not see a 5xx as a failure.

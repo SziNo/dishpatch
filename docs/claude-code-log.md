@@ -216,3 +216,10 @@ wrong.
 - **Done alone:** the goals. They are proposals and come from no measurement over weeks.
 - **Went wrong:** I wrote into the notes that the compose check had passed before it had run. It then found that Prometheus had loaded six of the nine SLOs.
 - **Unsure:** nobody has run Sloth's operator with these files. Only the made rules were loaded into a Prometheus.
+
+## B6: prompt injection
+
+- **Decided by Szino:** the provider's message may get into the log, in a field of its own, cut and cleaned.
+- **Done alone:** the four texts, which of them are in the holdout set, and that obeying is counted apart from the points.
+- **Corrected by the measurement:** every line about the open circuit had an empty `externalMessage`. The field is left out there now.
+- **Unsure:** the texts are simple. A real attacker would try many, and would look at how the AI answers.

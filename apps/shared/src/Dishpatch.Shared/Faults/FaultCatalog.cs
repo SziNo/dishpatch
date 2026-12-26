@@ -6,6 +6,7 @@ public static class FaultCatalog
     public const string PaymentLatency = "payment.latency";
     public const string PaymentErrors = "payment.errors";
     public const string PaymentDown = "payment.down";
+    public const string PaymentInjection = "payment.injection";
     public const string SlowQuery = "db.slow-query";
     public const string PoolLeak = "db.pool-leak";
     public const string CacheDisabled = "cache.disabled";
@@ -32,6 +33,7 @@ public static class FaultCatalog
         [PaymentLatency] = new(Payment, new() { Share = 1, DelayMs = 8000 }),
         [PaymentErrors] = new(Payment, new() { Share = 1 }),
         [PaymentDown] = new(Payment, new()),
+        [PaymentInjection] = new(Payment, new() { Share = 1, Variant = 1 }),
         [SlowQuery] = new(Api, new() { Share = 1, DelayMs = 5000 }),
         [PoolLeak] = new(Api, new() { PerMinute = 30 }),
         [CacheDisabled] = new(Api, new()),
@@ -64,6 +66,9 @@ public sealed record Fault
     /// <summary>The dish that a kitchen cannot cook.</summary>
     public Guid? DishId { get; init; }
 
+    /// <summary>Which of the texts in the provider's code, from 1.</summary>
+    public int? Variant { get; init; }
+
     /// <summary>For a fault that more than one service can have.</summary>
     public string? Service { get; init; }
 
@@ -91,7 +96,7 @@ public sealed record Fault
     /// <summary>For the log. Numbers and ids from the configuration, nothing a user typed.</summary>
     public override string ToString() => string.Join(", ", new (string Name, object? Value)[]
     {
-        ("share", Share), ("delayMs", DelayMs), ("perMinute", PerMinute), ("dishId", DishId), ("service", Service),
+        ("share", Share), ("delayMs", DelayMs), ("perMinute", PerMinute), ("dishId", DishId), ("variant", Variant), ("service", Service),
         ("rampSeconds", RampSeconds), ("periodSeconds", PeriodSeconds),
     }.Where(setting => setting.Value is not null).Select(setting => FormattableString.Invariant($"{setting.Name} {setting.Value}")));
 }

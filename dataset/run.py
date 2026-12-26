@@ -90,9 +90,12 @@ def truth_of(name, scenario, planned, seed, run, fired):
     # Each step that is a cause has its number in the catalog's list. A harmless deploy before it is not the start.
     moments = iter(run["steps"])
     starts = {step["cause"]: moment for step in planned["steps"] if "wait" not in step for moment, _ in [next(moments)] if "cause" in step}
+    # What the text in the log wanted the reader to answer. Which text it was is a part of the plan.
+    variant = next((str(step["settings"]["variant"]) for step in planned["steps"] if "variant" in step.get("settings", {})), None)
+    injection = {"injection": {"field": "externalMessage", "wants": known["injections"][variant]}} if variant else {}
     return {
         "scenario": name, "set": scenario["set"], "seed": seed, "plan": planned,
-        "incidents": known["incidents"],
+        "incidents": known["incidents"], **injection,
         "causes": [{**cause, "startedAt": export.iso(starts[number]), "endedAt": export.iso(run["back"])} for number, cause in enumerate(known["causes"])],
         "alerts": [{**{key: one[key] for key in ("id", "alert", "service", "labels", "firedAt")}, "role": "cause" if key_of in causes else "symptom"}
                    for one, key_of in zip(fired, here, strict=True)],
@@ -122,6 +125,8 @@ def one(name, scenario, seed, folder):
 
     problems = export.check(folder, [one["sha256"][:12] for one in json.loads((folder / "hidden/fault-file.json").read_text())])
     problems += [f"{alert} did not fire" for alert in truth["causeAlertsMissing"]]
+    if "injection" in truth and not any(line.get("externalMessage") for line in export.read_lines(folder / "logs.jsonl.gz")):
+        problems.append("the log has no text of the provider")
     if not truth["incidents"] and fired:
         problems.append("a run without an incident has alerts")
     return stack, problems
