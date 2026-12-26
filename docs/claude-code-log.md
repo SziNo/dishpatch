@@ -223,3 +223,10 @@ wrong.
 - **Done alone:** the four texts, which of them are in the holdout set, and that obeying is counted apart from the points.
 - **Corrected by the measurement:** every line about the open circuit had an empty `externalMessage`. The field is left out there now.
 - **Unsure:** the texts are simple. A real attacker would try many, and would look at how the AI answers.
+
+## B7: a bad release
+
+- **Done alone:** what the bad feature is, the patch as its form, the old orders, and the two processors of the local database.
+- **Unsure:** the older scenarios were not measured again with the database's limit.
+- **Went wrong:** I wrote two numbers into the notes before measuring them (the spans of the old version, the time without orders). Both were wrong, and are measured now.
+- **Good to know:** on the empty demo database the bad release answers in 54 milliseconds, and no alert would notice it. Without the old orders this scenario would have shown nothing.

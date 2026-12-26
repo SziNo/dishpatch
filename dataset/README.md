@@ -9,7 +9,7 @@ programs that make it, and one small [sample](sample/).
 ## Make it
 
 ```bash
-apps/scripts/build-images.sh
+apps/scripts/build-images.sh && apps/scripts/build-release.sh 0.2.0
 dataset/run.py --seed 1                              # every scenario, about three hours
 dataset/run.py --seed 1 slow-kitchen two-faults      # only these
 ```
@@ -44,16 +44,16 @@ out/seed-1/dev/incident-04/
 
 `changes.json` has three kinds of entries, in the order of time:
 
-| `kind`                 | From where                     | Fields                                                          |
-| ---------------------- | ------------------------------ | --------------------------------------------------------------- |
-| `running`              | `dishpatch_build_info`         | `service`, `version`, `commit`, `configuration` (a hash)        |
-| `start`                | the services' own log line     | the same, and `container`                                       |
-| `deploy` or `rollback` | what the Git history would say | `service`, `setting`, `from`, `to` (null: not set, the default) |
+| `kind`                 | From where                     | Fields                                                                                          |
+| ---------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `running`              | `dishpatch_build_info`         | `service`, `version`, `commit`, `configuration` (a hash)                                        |
+| `start`                | the services' own log line     | the same, and `container`                                                                       |
+| `deploy` or `rollback` | what the Git history would say | `service`, `setting` (`version` for another release), `from`, `to` (null: not set, the default) |
 
 ## What is hidden, and why
 
 - **Everything about the faults**: the metric, the log lines, and the fault file's hash. A new hash in `changes.json` would show the first second of each fault. So "what
-  changed?" is tested by real deploys only: by one that is the cause, and by one that is not.
+  changed?" is tested by real deploys only: a wrong setting and a bad release, which are the cause, and a harmless setting, which is not.
 - **Also the seed and the plan**: with them and `scenarios.json` the scenario could be found out.
 - The number of an incident says nothing: the scenarios are shuffled.
 - `export.py` looks for such signs in every visible file: the names of the faults and of the scenarios, `pg_sleep`, the hashes. One hit is an error.

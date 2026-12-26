@@ -38,6 +38,7 @@ services:
   # The one place where PostgreSQL is pinned: the tests and the smoke test read the image from here.
   postgres:
     image: postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+    cpus: ${DISHPATCH_DB_CPUS:-0} # 0: no limit. scripts/incident.py gives it the size of a small database on AWS.
     environment:
       POSTGRES_PASSWORD: postgres-local-only
     ports:
@@ -196,7 +197,7 @@ services:
 
   api:
     <<: *hardened
-    image: dishpatch-api:local
+    image: dishpatch-api:${DISHPATCH_API_TAG:-local} # another release: scripts/build-release.sh
     build: *api-build
     depends_on:
       seed:

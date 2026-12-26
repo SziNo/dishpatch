@@ -885,6 +885,70 @@
       }
     ]
   },
+  "bad-release": {
+    "incidents": 1,
+    "causes": [
+      {
+        "service": "dishpatch-api",
+        "what": "version 0.2.0 asks the database once for each dish when it makes the restaurant list",
+        "category": "bad_release",
+        "actions": ["rollback"]
+      }
+    ],
+    "alertCount": 9,
+    "services": ["dishpatch-api", "dishpatch-dispatch-worker"],
+    "alerts": [
+      {
+        "alert": "ProcessRestarted",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 10,
+        "role": "symptom"
+      },
+      {
+        "alert": "DatabasePoolExhausted",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 75,
+        "role": "symptom"
+      },
+      {
+        "alert": "ApiLatencyHigh",
+        "service": "dishpatch-api",
+        "count": 4,
+        "where": [
+          "/api/cart/",
+          "/api/cart/items/{dishId:guid}",
+          "/api/orders/",
+          "/api/orders/{id:guid}"
+        ],
+        "firstSeconds": 115,
+        "role": "symptom"
+      },
+      {
+        "alert": "ApiLatencyHigh",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["/api/restaurants/"],
+        "firstSeconds": 120,
+        "role": "cause"
+      },
+      {
+        "alert": "DeliveriesFallingBehind",
+        "service": "dishpatch-dispatch-worker",
+        "count": 1,
+        "firstSeconds": 155,
+        "role": "symptom"
+      },
+      {
+        "alert": "MemoryHigh",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 275,
+        "role": "symptom"
+      }
+    ]
+  },
   "busy-but-healthy": {
     "incidents": 0,
     "causes": [],

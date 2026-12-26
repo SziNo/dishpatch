@@ -657,6 +657,39 @@
       }
     ]
   },
+  "bad-release": {
+    "set": "dev",
+    "load": {
+      "factor": {
+        "from": 0.9,
+        "to": 1.3
+      }
+    },
+    "oldOrders": {
+      "from": 60000,
+      "to": 90000
+    },
+    "seconds": [
+      {
+        "from": 90,
+        "to": 150
+      },
+      {
+        "from": 220,
+        "to": 290
+      },
+      {
+        "from": 90,
+        "to": 120
+      }
+    ],
+    "steps": [
+      {
+        "release": "0.2.0",
+        "cause": 0
+      }
+    ]
+  },
   "busy-but-healthy": {
     "set": "dev",
     "load": {

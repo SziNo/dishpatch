@@ -1,0 +1,69 @@
+--- a/Directory.Build.props
++++ b/Directory.Build.props
+@@ -3,7 +3,7 @@
+     <TargetFramework>net10.0</TargetFramework>
+     <Nullable>enable</Nullable>
+     <ImplicitUsings>enable</ImplicitUsings>
+-    <VersionPrefix>0.1.0</VersionPrefix>
++    <VersionPrefix>0.2.0</VersionPrefix>
+ 
+     <!-- Every warning is an error, and the analyzers and the code style run in the build. -->
+     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+--- a/api/src/Dishpatch.Api/Endpoints/RestaurantEndpoints.cs
++++ b/api/src/Dishpatch.Api/Endpoints/RestaurantEndpoints.cs
+@@ -24,7 +24,34 @@
+     {
+         await list.Prepare(database, cancel);
+         var restaurants = await WithHours(database).OrderBy(r => r.Name).ThenBy(r => r.Id).ToListAsync(cancel);
+-        return TypedResults.Ok(restaurants.ConvertAll(restaurant => Summary(restaurant, clock)));
++        var summaries = new List<RestaurantSummary>(restaurants.Count);
++        foreach (var restaurant in restaurants)
++        {
++            summaries.Add(Summary(restaurant, clock) with { PopularDish = await PopularDish(restaurant.Id, database, cancel) });
++        }
++
++        return TypedResults.Ok(summaries);
++    }
++
++    /// <summary>The dish that customers ordered most often.</summary>
++    private static async Task<string?> PopularDish(Guid restaurantId, DishpatchDbContext database, CancellationToken cancel)
++    {
++        var dishes = await database.Restaurants
++            .Where(restaurant => restaurant.Id == restaurantId)
++            .SelectMany(restaurant => restaurant.Categories).SelectMany(category => category.Dishes)
++            .Select(dish => new { dish.Id, dish.Name })
++            .ToListAsync(cancel);
++        var (popular, most) = ((string?)null, 0);
++        foreach (var dish in dishes)
++        {
++            var ordered = await database.Set<OrderLine>().Where(line => line.DishId == dish.Id).SumAsync(line => line.Quantity, cancel);
++            if (ordered > most)
++            {
++                (popular, most) = (dish.Name, ordered);
++            }
++        }
++
++        return popular;
+     }
+ 
+     private static async Task<Results<Ok<RestaurantSummary>, NotFound>> GetOne(
+--- a/api/src/Dishpatch.Api/Restaurants/Models.cs
++++ b/api/src/Dishpatch.Api/Restaurants/Models.cs
+@@ -8,6 +8,7 @@
+ public sealed record DayHours(DayOfWeek Day, TimeOnly Opens, TimeOnly Closes);
+ 
+ /// <param name="Open">Takes orders at this moment.</param>
++/// <param name="PopularDish">The name of the dish that is ordered most often.</param>
+ public sealed record RestaurantSummary(
+     Guid Id,
+     string Name,
+@@ -15,7 +16,8 @@
+     string Description,
+     int DeliveryMinutes,
+     bool Open,
+-    IReadOnlyList<DayHours> OpeningHours);
++    IReadOnlyList<DayHours> OpeningHours,
++    string? PopularDish = null);
+ 
+ /// <summary>Everything an admin can change on a restaurant, in the form in which it is sent back.</summary>
+ public sealed record RestaurantDetails(

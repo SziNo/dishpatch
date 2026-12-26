@@ -3,7 +3,7 @@
 # own project name, so the data of the developer's stack is not touched; the ports are the same, so
 # that stack must be stopped.
 #
-# Usage: scripts/compose-check.sh        (needs the images of scripts/build-images.sh)
+# Usage: scripts/compose-check.sh        (needs the images of scripts/build-images.sh and scripts/build-release.sh 0.2.0)
 set -euo pipefail
 
 apps=$(cd "$(dirname "$0")/.." && pwd)
@@ -107,6 +107,14 @@ for round in first second; do
       "prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c" >/dev/null
     "$apps/scripts/check-alerts.py" || { echo "FAIL  the alert rules"; exit 1; }
     docker rm --force dishpatch-check-prometheus >/dev/null
+
+    # The release that is slow on purpose: it still fits this code, starts on the same database, and says who it is.
+    DISHPATCH_API_TAG=0.2.0 "${compose[@]}" up --detach --no-build --no-deps api >/dev/null 2>&1 || { echo "FAIL  release 0.2.0 does not start"; exit 1; }
+    curl -fsS --retry 30 --retry-delay 1 --retry-all-errors --max-time 3 -o /dev/null http://127.0.0.1:8081/readyz 2>/dev/null
+    release=$(curl -fsS --max-time 5 http://127.0.0.1:8080/api/version | jq -r .version)
+    popular=$(curl -fsS --max-time 10 http://127.0.0.1:8080/api/restaurants | jq '[.[] | select(.popularDish)] | length')
+    [[ "$release" == 0.2.0 && "$popular" -ge 1 ]] || { echo "FAIL  release 0.2.0: version $release, $popular popular dishes"; exit 1; }
+    echo "PASS  release 0.2.0 runs, and has its new feature"
   fi
   "${compose[@]}" down --timeout 10 >/dev/null 2>&1 # the volume stays
 done
