@@ -173,3 +173,7 @@ wrong.
 - **Corrected by itself:** the log lines of the cascade were written from memory first. The real ones were different.
 - **Not tested here:** the rules as a `PrometheusRule`, and with more than one copy of each service.
 - **Went wrong:** a file of Python's cache (`__pycache__`) was committed with this phase. The next pull request removed it, and `.gitignore` knows it now.
+- **Went wrong, and is older than this phase:** the CI was red once on `main`, after the merge. A test sent a command before its order, and without a wait between the
+  tries a slow machine could use up all five before the order was there. Made to happen on purpose with a delay, then repaired.
+- **Went wrong, and is older too:** the checks for that repair were red because of another test. It took a payment that the test before it had left open for its own.
+  Also made to happen on purpose first. Each of these tests starts without open payments now.
