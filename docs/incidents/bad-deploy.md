@@ -14,26 +14,36 @@
 - The rollout does not finish: the new pod runs, but it is never ready. `/healthz` answers 200, `/readyz` answers 503 with
   `{"database":"Unhealthy"}`. So it is not restarted, and it gets no requests.
 - Customers notice nothing: the old pods stay.
-- Alerts that should fire: `DeploymentNotProgressing`, and nothing else.
 - Logs of the **new** pod only: "An error occurred using the connection to database 'dishpatch' on server 'tcp://postgers:5432'", with
   "Name or service not known", and "Not ready: no messages are taken from the queue status".
 
+## Alerts
+
+**1 alert from 1 service, 1 incident.**
+
+| Alert               | Service         | How many | Where | First after | Cause or symptom |
+| ------------------- | --------------- | -------- | ----- | ----------- | ---------------- |
+| `QueueReaderPaused` | `dishpatch-api` | 1        |       | 45 s        | **cause**        |
+
 ## Measured
 
-|                                                  | before       | during       | after        |
-| ------------------------------------------------ | ------------ | ------------ | ------------ |
-| requests to the API, per second                  | 19.4         | 20.0         | 20.1         |
-| failed requests                                  | 0            | 0            | 0            |
-| p95 of `GET /api/restaurants/`                   | <= 0.005 s   | <= 0.005 s   | <= 0.01 s    |
-| p95 of `GET /api/restaurants/{id:guid}/menu`     | <= 0.005 s   | <= 0.005 s   | <= 0.005 s   |
-| p95 of `POST /api/orders/`                       | <= 0.5 s     | <= 0.5 s     | <= 0.25 s    |
-| payment calls                                    | approved: 44 | approved: 97 | approved: 78 |
-| messages in `status` / its dead letters, highest | 0 / 0        | 0 / 0        | 0 / 0        |
-| p95 of a status message's wait in the queue      | <= 0.05 s    | <= 0.05 s    | <= 0.05 s    |
-| orders that became `paid`                        | 22           | 50           | 38           |
-| orders that became `preparing`                   | 22           | 48           | 39           |
-| orders that became `delivered`                   | 22           | 45           | 41           |
-| p95 from placed to `preparing`                   | <= 2.5 s     | <= 2.5 s     | <= 2.5 s     |
+|                                                   | before       | during                     | after                     |
+| ------------------------------------------------- | ------------ | -------------------------- | ------------------------- |
+| requests to the API, per second                   | 19.6         | 19.9                       | 19.8                      |
+| failed requests                                   | 0            | 402: 4                     | 402: 1                    |
+| p95 of `GET /api/restaurants/`                    | <= 0.01 s    | <= 0.01 s                  | <= 0.025 s                |
+| p95 of `GET /api/restaurants/{id:guid}/menu`      | <= 0.005 s   | <= 0.005 s                 | <= 0.005 s                |
+| p95 of `POST /api/orders/`                        | <= 0.5 s     | <= 0.5 s                   | <= 0.25 s                 |
+| payment calls                                     | approved: 94 | approved: 318, declined: 4 | approved: 95, declined: 1 |
+| database connections in use, highest              | 0 of 20      | 1 of 20                    | 1 of 20                   |
+| messages in `kitchen` / its dead letters, highest | 0 / 0        | 1 / 0                      | 0 / 0                     |
+| messages in `status` / its dead letters, highest  | 0 / 0        | 0 / 0                      | 1 / 0                     |
+| orders that became `paid`                         | 46           | 159                        | 47                        |
+| orders that became `preparing`                    | 49           | 159                        | 47                        |
+| orders that became `delivered`                    | 46           | 155                        | 48                        |
+| menus from the cache                              | 641          | 2149                       | 643                       |
+| the API's CPU, in processors                      | 0.20         | 0.16                       | 0.16                      |
+| the API's memory, highest                         | 305 MB       | 307 MB                     | 305 MB                    |
 
 (The numbers are of the old API. The new one is seen only in its own logs and metrics.)
 

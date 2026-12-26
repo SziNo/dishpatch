@@ -11,7 +11,10 @@
 ## Symptoms
 
 - Many more requests, more CPU, more hits in the cache. Nothing else.
-- Alerts that should fire: none.
+
+## Alerts
+
+None. The `spike` was also run with the alert rules, and none fired.
 
 ## Measured
 

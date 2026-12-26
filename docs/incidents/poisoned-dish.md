@@ -11,7 +11,7 @@
 
   ```bash
   dish=4992d0d1-7215-8690-80dc-919688f1bd75
-  scripts/incident.py kitchen.poison:"{\"dishId\":\"$dish\"}" --dish $dish --seconds 30 180 45
+  scripts/incident.py kitchen.poison:"{\"dishId\":\"$dish\"}" --dish $dish
   ```
 
   The fault needs three minutes here: a message becomes a dead letter after five tries, and the waits between them are 5, 10, 20
@@ -20,31 +20,41 @@
 ## Symptoms
 
 - A few customers complain that their order stays "paid". All the others are served as fast as ever.
-- Alerts that should fire: `DeadLettersPresent` for `kitchen-dlq`. It is the only sure one, and it comes minutes after the first
-  failure. `dishpatch_queue_oldest_age_seconds` stays 0: a message that failed is hidden, not waiting.
 - Logs of `kitchen-worker`: "Message ... (order.paid) from the queue kitchen failed, attempt 1", then 2, up to 5, with the exception "No recipe for the
   dish ...".
 - Traces: the kitchen's span of such an order ends with an error, again and again.
 
+## Alerts
+
+**3 alerts from 1 service, 1 incident.**
+
+| Alert                | Service                    | How many | Where | First after | Cause or symptom |
+| -------------------- | -------------------------- | -------- | ----- | ----------- | ---------------- |
+| `MessagesFailing`    | `dishpatch-kitchen-worker` | 1        |       | 90 s        | **cause**        |
+| `QueueBacklog`       | `dishpatch-kitchen-worker` | 1        |       | 140 s       | symptom          |
+| `DeadLettersPresent` | `dishpatch-kitchen-worker` | 1        |       | 180 s       | symptom          |
+
 ## Measured
 
-|                                                   | before       | during                     | after                     |
-| ------------------------------------------------- | ------------ | -------------------------- | ------------------------- |
-| requests to the API, per second                   | 20.4         | 19.7                       | 20.2                      |
-| failed requests                                   | 0            | 402: 1                     | 402: 1                    |
-| p95 of `GET /api/restaurants/`                    | <= 0.005 s   | <= 0.01 s                  | <= 0.01 s                 |
-| p95 of `GET /api/restaurants/{id:guid}/menu`      | <= 0.005 s   | <= 0.005 s                 | <= 0.005 s                |
-| p95 of `POST /api/orders/`                        | <= 0.5 s     | <= 0.25 s                  | <= 0.5 s                  |
-| payment calls                                     | approved: 53 | approved: 247, declined: 1 | approved: 86, declined: 1 |
-| messages in `kitchen` / its dead letters, highest | 0 / 0        | 28 / 2                     | 28 / 6                    |
-| messages in `status` / its dead letters, highest  | 0 / 0        | 1 / 0                      | 0 / 0                     |
-| orders that became `paid`                         | 26           | 140                        | 36                        |
-| orders that became `preparing`                    | 27           | 107                        | 51                        |
-| orders that became `delivered`                    | 22           | 109                        | 46                        |
-| p95 from placed to `preparing`                    | <= 2.5 s     | <= 2.5 s                   | <= 90 s                   |
-| menus from the cache                              | 322          | 1930                       | 483                       |
-| the API's CPU, in processors                      | 0.11         | 0.09                       | 0.11                      |
-| the API's memory, highest                         | 294 MB       | 298 MB                     | 288 MB                    |
+|                                                    | before       | during                     | after                      |
+| -------------------------------------------------- | ------------ | -------------------------- | -------------------------- |
+| requests to the API, per second                    | 19.6         | 20.0                       | 19.7                       |
+| failed requests                                    | 0            | 402: 6                     | 402: 1                     |
+| p95 of `GET /api/restaurants/`                     | <= 0.01 s    | <= 0.01 s                  | <= 0.025 s                 |
+| p95 of `GET /api/restaurants/{id:guid}/menu`       | <= 0.005 s   | <= 0.005 s                 | <= 0.005 s                 |
+| p95 of `POST /api/orders/`                         | <= 0.25 s    | <= 0.25 s                  | <= 0.5 s                   |
+| payment calls                                      | approved: 95 | approved: 281, declined: 6 | approved: 102, declined: 1 |
+| database connections in use, highest               | 1 of 20      | 0 of 20                    | 0 of 20                    |
+| messages in `kitchen` / its dead letters, highest  | 0 / 0        | 29 / 10                    | 24 / 21                    |
+| messages in `dispatch` / its dead letters, highest | 1 / 0        | 0 / 0                      | 0 / 0                      |
+| messages in `status` / its dead letters, highest   | 2 / 0        | 0 / 0                      | 0 / 0                      |
+| orders that became `paid`                          | 47           | 159                        | 45                         |
+| orders that became `preparing`                     | 48           | 122                        | 58                         |
+| orders that became `delivered`                     | 43           | 123                        | 55                         |
+| p95 from placed to `preparing`                     | <= 2.5 s     | <= 2.5 s                   | <= 90 s                    |
+| menus from the cache                               | 640          | 2146                       | 640                        |
+| the API's CPU, in processors                       | 0.21         | 0.16                       | 0.17                       |
+| the API's memory, highest                          | 305 MB       | 309 MB                     | 292 MB                     |
 
 ## The real cause, and the chain
 

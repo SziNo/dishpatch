@@ -768,3 +768,47 @@ libraries. `docker stats` shows the memory of the container's cgroup, without th
 alarm. On the platform, `container_memory_working_set_bytes` is the number to compare.
 
 </details>
+
+## A11: the catalog, the alert rules, the runbooks, the list for the platform
+
+1. In `leaking-pool-cascade` the first alert is `QueueReaderPaused`. Why is it not the cause?
+
+<details>
+<summary>Answer</summary>
+
+The reader stops because the API is not ready, and it is not ready because no database connection is free. The rule about the pool waits for a
+minute, the one about the reader for 30 seconds. So the order of the alerts also depends on how the rules are written.
+
+**The trap:** "the earliest alert is the root cause" sounds like a good rule for a program. In five of the 12 scenarios it is wrong.
+
+</details>
+
+2. `two-faults` has exactly the alerts of `payment-down`. How can anybody see that there are two causes?
+
+<details>
+<summary>Answer</summary>
+
+With the numbers, not with the names of the alerts. With a dead provider some orders are still delivered: the ones that were paid before. With the second
+fault nothing is delivered at all, although the kitchen has finished orders.
+
+</details>
+
+3. Why must an alert rule not use `dishpatch_faults_active`? It would be the most reliable rule of all.
+
+<details>
+<summary>Answer</summary>
+
+It would test nothing. The AI would read the answer from the alert, and in real life there is no such metric. The rules may speak only about what a real
+failure would also show.
+
+</details>
+
+4. Somebody renames a metric in the code and in its test. What happens?
+
+<details>
+<summary>Answer</summary>
+
+The pull request is red: the rule asks for a metric that the running service does not have. Without this check everything would be green, and the alert would
+never fire again.
+
+</details>

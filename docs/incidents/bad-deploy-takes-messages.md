@@ -15,26 +15,37 @@ The system behaved like this until A10. Now it does so only with the fault.
 
 - The rollout does not finish, as in [bad-deploy](bad-deploy.md), and the site works.
 - **But some customers see the status of their order late**: it says "preparing" while the courier is at the door.
-- Alerts that should fire: `DeploymentNotProgressing`, `StatusQueueGrowing`, later perhaps `DeadLettersPresent` for `status-dlq`.
 - `dishpatch_message_wait_seconds` does **not** show it: it counts only the first try, and that one was quick.
 - Logs of the **new** pod only: "Message ... (order.status) from the queue status failed, attempt 1", with "Name or service not known".
 
+## Alerts
+
+**3 alerts from 1 service, 1 incident.**
+
+| Alert                | Service         | How many | Where | First after | Cause or symptom |
+| -------------------- | --------------- | -------- | ----- | ----------- | ---------------- |
+| `QueueBacklog`       | `dishpatch-api` | 1        |       | 75 s        | symptom          |
+| `MessagesFailing`    | `dishpatch-api` | 1        |       | 85 s        | **cause**        |
+| `DeadLettersPresent` | `dishpatch-api` | 1        |       | 165 s       | symptom          |
+
 ## Measured
 
-|                                                  | before       | during                    | after                     |
-| ------------------------------------------------ | ------------ | ------------------------- | ------------------------- |
-| requests to the API, per second                  | 19.9         | 19.8                      | 20.0                      |
-| failed requests                                  | 0            | 402: 1                    | 402: 3                    |
-| p95 of `GET /api/restaurants/`                   | <= 0.01 s    | <= 0.01 s                 | <= 0.01 s                 |
-| p95 of `GET /api/restaurants/{id:guid}/menu`     | <= 0.005 s   | <= 0.005 s                | <= 0.005 s                |
-| p95 of `POST /api/orders/`                       | <= 0.5 s     | <= 0.25 s                 | <= 0.25 s                 |
-| payment calls                                    | approved: 47 | approved: 96, declined: 1 | approved: 67, declined: 3 |
-| messages in `status` / its dead letters, highest | 0 / 0        | 49 / 0                    | 36 / 0                    |
-| p95 of a status message's wait in the queue      | <= 0.05 s    | <= 0.05 s                 | <= 0.05 s                 |
-| orders that became `paid`                        | 24           | 48                        | 35                        |
-| orders that became `preparing`                   | 25           | 38                        | 43                        |
-| orders that became `delivered`                   | 22           | 46                        | 37                        |
-| p95 from placed to `preparing`                   | <= 2.5 s     | <= 2.5 s                  | <= 2.5 s                  |
+|                                                  | before                    | during                     | after                     |
+| ------------------------------------------------ | ------------------------- | -------------------------- | ------------------------- |
+| requests to the API, per second                  | 19.7                      | 20.0                       | 20.0                      |
+| failed requests                                  | 402: 3                    | 402: 2                     | 402: 1                    |
+| p95 of `GET /api/restaurants/`                   | <= 0.01 s                 | <= 0.01 s                  | <= 0.01 s                 |
+| p95 of `GET /api/restaurants/{id:guid}/menu`     | <= 0.005 s                | <= 0.005 s                 | <= 0.005 s                |
+| p95 of `POST /api/orders/`                       | <= 0.5 s                  | <= 0.5 s                   | <= 0.25 s                 |
+| payment calls                                    | approved: 89, declined: 3 | approved: 325, declined: 2 | approved: 98, declined: 1 |
+| database connections in use, highest             | 0 of 20                   | 2 of 20                    | 2 of 20                   |
+| messages in `status` / its dead letters, highest | 0 / 0                     | 60 / 4                     | 51 / 7                    |
+| orders that became `paid`                        | 45                        | 163                        | 49                        |
+| orders that became `preparing`                   | 45                        | 146                        | 62                        |
+| orders that became `delivered`                   | 44                        | 150                        | 56                        |
+| menus from the cache                             | 642                       | 2155                       | 646                       |
+| the API's CPU, in processors                     | 0.20                      | 0.17                       | 0.16                      |
+| the API's memory, highest                        | 306 MB                    | 309 MB                     | 300 MB                    |
 
 (The numbers are of the old API. The new one is seen only in its own logs and in the queue.)
 

@@ -162,3 +162,13 @@ wrong.
 - **Went wrong:** the first measurement of the start stopped after `api`, because a service without settings was taken for an error. Repaired and
   run again for the others.
 - **A new rule from Szino:** a long measurement is waited for in the same turn. Twice the work stood still, because nothing wakes the session up.
+
+## A11: the catalog, the alert rules, the runbooks, the list for the platform
+
+- **Decided by Szino:** the three special scenarios, the count of alerts with cause and symptom, and the two requirements for the rules.
+- **Unsure:** what exactly was meant by cascade, double fault and misleading deploy. My reading is in the notes and in the pull request.
+- **Done alone:** the 22 rules and their limits, the new scenarios, the runbooks.
+- **Went wrong:** one scenario was measured again, because its first run did not say which route an alert was about. The second run then failed once, because the stack of
+  the run before it was still being removed.
+- **Corrected by itself:** the log lines of the cascade were written from memory first. The real ones were different.
+- **Not tested here:** the rules as a `PrometheusRule`, and with more than one copy of each service.

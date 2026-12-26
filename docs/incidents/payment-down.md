@@ -11,24 +11,41 @@
 ## Symptoms
 
 - Customers see "the payment is not available" at the checkout. Browsing works.
-- Alerts that should fire: `PaymentCircuitOpen`, `CheckoutErrorRateHigh`.
 - Logs of `api`: "No answer from the payment provider for order ...", first with `HttpRequestException`, then with "the circuit is
   open"; between them "OnCircuitOpened". Every order ends as `payment_failed`.
 - Traces: the call to `payment-provider` ends with an error after a few milliseconds. While the circuit is open there is no call.
 
+## Alerts
+
+**5 alerts from 3 services, 1 incident.**
+
+| Alert                     | Service                      | How many | Where | First after | Cause or symptom |
+| ------------------------- | ---------------------------- | -------- | ----- | ----------- | ---------------- |
+| `PaymentCircuitOpen`      | `dishpatch-api`              | 1        |       | 50 s        | symptom          |
+| `PaymentCallsFailing`     | `dishpatch-payment-provider` | 1        |       | 75 s        | **cause**        |
+| `ApiErrorRateHigh`        | `dishpatch-api`              | 1        |       | 75 s        | symptom          |
+| `OrdersNotPaid`           | `dishpatch-api`              | 1        |       | 85 s        | symptom          |
+| `DeliveriesFallingBehind` | `dishpatch-dispatch-worker`  | 1        |       | 170 s       | symptom          |
+
 ## Measured
 
-|                                                   | before       | during                 | after                     |
-| ------------------------------------------------- | ------------ | ---------------------- | ------------------------- |
-| requests to the API, per second                   | 19.6         | 20.1                   | 20.2                      |
-| failed requests                                   | 0            | 503: 57                | 402: 2, 503: 11           |
-| p95 of `GET /api/restaurants/`                    | <= 0.01 s    | <= 0.01 s              | <= 0.01 s                 |
-| p95 of `POST /api/orders/`                        | <= 0.5 s     | <= 0.5 s               | <= 0.25 s                 |
-| payment calls                                     | approved: 47 | approved: 2, error: 27 | approved: 55, declined: 2 |
-| `dishpatch_payment_circuit`, highest              | 0            | 2                      | 2                         |
-| messages in `kitchen` / its dead letters, highest | 0 / 0        | 0 / 0                  | 0 / 0                     |
-| orders that became `paid`                         | 22           | 2                      | 28                        |
-| orders that became `delivered`                    | 18           | 17                     | 12                        |
+|                                                  | before                    | during     | after        |
+| ------------------------------------------------ | ------------------------- | ---------- | ------------ |
+| requests to the API, per second                  | 19.7                      | 20.1       | 20.1         |
+| failed requests                                  | 402: 1                    | 503: 203   | 503: 13      |
+| p95 of `GET /api/restaurants/`                   | <= 0.01 s                 | <= 0.01 s  | <= 0.01 s    |
+| p95 of `GET /api/restaurants/{id:guid}/menu`     | <= 0.005 s                | <= 0.005 s | <= 0.005 s   |
+| p95 of `POST /api/orders/`                       | <= 0.5 s                  | <= 0.25 s  | <= 0.25 s    |
+| payment calls                                    | approved: 91, declined: 1 | error: 34  | approved: 78 |
+| `dishpatch_payment_circuit`, highest             | 0                         | 2          | 2            |
+| database connections in use, highest             | 1 of 20                   | 1 of 20    | 0 of 20      |
+| messages in `status` / its dead letters, highest | 0 / 0                     | 0 / 0      | 2 / 0        |
+| orders that became `paid`                        | 46                        | 0          | 40           |
+| orders that became `preparing`                   | 45                        | 1          | 38           |
+| orders that became `delivered`                   | 44                        | 12         | 25           |
+| menus from the cache                             | 641                       | 2186       | 651          |
+| the API's CPU, in processors                     | 0.21                      | 0.12       | 0.14         |
+| the API's memory, highest                        | 306 MB                    | 315 MB     | 304 MB       |
 
 ## The real cause, and the chain
 

@@ -1,0 +1,94 @@
+# Before the platform
+
+Everything that the platform has to provide, in one place. The details are in the linked files. **"To check"** marks what could not be tested
+without AWS.
+
+## Identity: Cognito
+
+- A user pool with an app client for the browser: authorization code with PKCE, no secret. Callback `<address>/signed-in`, sign-out `<address>/`.
+- The groups `staff` and `admin`. Everybody signed in is a customer.
+- Settings `DISHPATCH_AUTH_*` ([api](../apps/api/README.md)). The pods need a way out to the issuer, for its keys.
+- **To check:** a real access token and its claims; the sign-out, which wants `client_id` and `logout_uri`; whether the load generator can fill in the real
+  sign-in form.
+
+## Database: RDS for PostgreSQL 18
+
+- Four roles with a password each: owner, `api`, `kitchen`, `dispatch` ([db](../apps/db/README.md)).
+- The order of a deploy: `setup.sql` with `psql` as the master user, then `migrate`, then the services. `seed-demo` once: without couriers nothing is delivered.
+- TLS is on by default (`VerifyFull`). The RDS certificates come as a file: `DISHPATCH_DB_TLS_CA_FILE`.
+- Each `api` pod can open 20 connections, and so can each worker: count them against `max_connections`.
+- **To check:** the master user owns the database that `db_name` made, so no extra `GRANT` is needed.
+
+## Cache and live updates: ElastiCache for Valkey
+
+- `DISHPATCH_CACHE_HOST` and `DISHPATCH_CACHE_PASSWORD` (the auth token), TLS on. It holds the menus and carries the live updates between the pods.
+
+## Queues: SQS
+
+- Three queues, `kitchen`, `dispatch` and `status`, each with a dead-letter queue: visibility timeout 30 seconds, `maxReceiveCount` 5.
+- **To check:** a message sent while a worker stops arrives without a delay.
+
+## IAM, one role for each service (Pod Identity, no static keys)
+
+| Service           | Reads      | Writes               | Also                                                                |
+| ----------------- | ---------- | -------------------- | ------------------------------------------------------------------- |
+| `api`             | `status`   | `kitchen`            | `sqs:GetQueueAttributes` on all three queues and their dead letters |
+| `kitchen-worker`  | `kitchen`  | `dispatch`, `status` | the same on `kitchen` and its dead letters                          |
+| `dispatch-worker` | `dispatch` | `status`             | the same on `dispatch` and its dead letters                         |
+| payment, frontend | nothing    | nothing              |                                                                     |
+
+"Reads" is `ReceiveMessage`, `DeleteMessage`, `ChangeMessageVisibility` and `GetQueueAttributes`; "writes" is `SendMessage`.
+
+## CloudFront and the Envoy gateway
+
+- `/api/*` to the API, everything else to S3, with `index.html` for paths that are not files. Caching: [frontend](../apps/frontend/README.md).
+- **WebSockets on `/api/hubs/*`.** The server pings every 15 seconds, so an idle timeout must be longer.
+- **The access logs must not store the query of `/api/hubs/live`:** it holds an access token.
+- The Content-Security-Policy is in the [frontend's README](../apps/frontend/README.md); `connect-src` needs both addresses of Cognito.
+- The ports 8081 stay inside the cluster.
+- **To check:** the client's IP address with `DISHPATCH_TRUSTED_PROXIES`; `'self'` for `wss:` in other browsers than Chromium.
+
+## Pods
+
+- UID 1654, read-only root filesystem, a writable `/tmp`. Two copies or more of each service.
+- Liveness `/healthz`, readiness `/readyz` with `timeoutSeconds: 3` or more.
+- **A startup probe that allows for 20 seconds or more.** With a quarter of a processor the API needed up to 9 seconds, with a whole one 1.4
+  ([measured](project-notes.md)).
+- Memory after the start: 60 MiB for `api`, 53 for a worker, 23 for the payment provider; `api` used 175 MiB under load. A first limit for `api`: 384 MiB.
+- `preStop`: a short sleep. `terminationGracePeriodSeconds`: more than 25 seconds and the sleep together.
+- The faults: a ConfigMap mounted as a folder, without `subPath`, with `DISHPATCH_FAULTS_ENABLED` and `DISHPATCH_FAULTS_FILE`. It needs up to a minute to
+  arrive.
+- The load generator: `DISHPATCH_LOAD_*`, the password from a secret ([loadgen](../apps/loadgen/README.md)).
+
+## Observability
+
+- Prometheus reads `/metrics` on 8081. The scrape job must be the service's name, because the alert rules use it.
+- Traces go to Tempo when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. An agent on the node takes `trace_id` out of each JSON log line.
+- Metric names: [shared](../apps/shared/README.md) and [api](../apps/api/README.md). Rules: [`apps/alerts`](../apps/alerts/README.md). One
+  [runbook](runbooks/README.md) for each.
+- `ProcessRestarted` sees a restart only while Prometheus keeps the same `instance`. For pods use `kube_pod_container_status_restarts_total`. A rollout that
+  does not finish needs `kube_deployment_status_condition`; the applications cannot see it.
+- For memory limits compare `container_memory_working_set_bytes`, not the application's own metric, which also counts mapped files.
+
+### SLIs
+
+| SLI                     | Good means                                                                                           |
+| ----------------------- | ---------------------------------------------------------------------------------------------------- |
+| order placement success | `POST /api/orders/` answers below 500                                                                |
+| API latency             | p95 of `http_server_request_duration_seconds` by route, without `/api/hubs/live`                     |
+| payment latency         | p95 of `dishpatch_payment_duration_seconds` with `result="approved"` under 1 second                  |
+| message freshness       | p95 of `dishpatch_message_wait_seconds` under 5 seconds                                              |
+| nothing is lost         | `dishpatch_queue_messages{queue=~".+-dlq"}` is 0                                                     |
+| the outbox flows        | `dishpatch_outbox_oldest_age_seconds` under 10                                                       |
+| delivery time           | p90 of `dishpatch_order_time_to_status_seconds` with `status="delivered"` under 3 minutes at speed 1 |
+| settlements             | no `dishpatch_payment_settlements_total` with `result="error"` for longer than 10 minutes            |
+| live freshness          | p95 of `dishpatch_live_delay_seconds` under 2 seconds                                                |
+
+## What the AI under test must not see
+
+- the metric `dishpatch_faults_active`, and the log lines of the logger that starts with `Dishpatch.Shared.Faults`
+- the ConfigMap with the faults, and the commit that changes it, or at least its text
+- `docs/incidents/`, with `truth.json`
+- in the traces: the statement `SELECT pg_sleep(...)` of the slow query. A real slow query would show its own text there.
+
+It may read the runbooks and the alert rules.

@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Runs one incident on the local stack under load, and prints what the metrics said.
 
-Usage: scripts/incident.py STEP [STEP ...] [--dish ID] [--seconds BEFORE DURING AFTER]
+Usage: scripts/incident.py STEP [STEP ...] [--dish ID] [--seconds BEFORE DURING AFTER] [--alerts]
+
+With --alerts, Prometheus runs too, with alerts/rules.yaml, and every alert that fired is listed. The rules look at the
+last two minutes and wait for one more, so the times are longer then.
 
 A step is one of
   payment.latency                         a fault with its default settings
@@ -21,6 +24,7 @@ import re
 import subprocess
 import tempfile
 import time
+import urllib.parse
 import urllib.request
 
 APPS = pathlib.Path(__file__).resolve().parent.parent
@@ -118,6 +122,23 @@ def watch(seconds, *looks):
     return Window(looks)
 
 
+def fired(start, end, change):
+    """The alerts that fired: one row for each alert and service, with the routes or queues, and the seconds since the change."""
+    query = urllib.parse.urlencode({"query": 'ALERTS{alertstate="firing"}', "start": start, "end": end, "step": EVERY})
+    with urllib.request.urlopen(f"http://127.0.0.1:9090/api/v1/query_range?{query}", timeout=10) as answer:
+        series = json.load(answer)["data"]["result"]
+    rows = {}
+    for one in series:
+        labels, times = one["metric"], [time for time, _ in one["values"]]
+        where = labels.get("http_route") or labels.get("queue") or ""
+        rows.setdefault((labels["alertname"], labels["service"]), []).append((times[0], times[-1], where))
+    for (alert, service), found in sorted(rows.items(), key=lambda row: min(row[1])):
+        last = max(until for _, until, _ in found)
+        where = ", ".join(f"`{name}`" for _, _, name in sorted(found) if name)
+        yield alert, service, len(found), where, f"{min(found)[0] - change:.0f} s", (
+            "still firing" if last > end - 2 * EVERY else f"{last - change:.0f} s")
+
+
 def run_steps(steps, file, compose, env):
     """Returns how many seconds it took."""
     start = time.monotonic()
@@ -139,9 +160,11 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("steps", nargs="+")
     parser.add_argument("--dish", help="one order in five is for this dish")
-    parser.add_argument("--seconds", nargs=3, type=int, default=[30, 60, 45])
+    parser.add_argument("--seconds", nargs=3, type=int, help="30 60 45, or 90 210 90 with --alerts")
+    parser.add_argument("--alerts", action="store_true")
     parser.add_argument("--profile", default="steady")
     args = parser.parse_args()
+    args.seconds = args.seconds or ([90, 210, 90] if args.alerts else [30, 60, 45])
 
     folder = pathlib.Path(tempfile.gettempdir(), "dishpatch-incident")  # the same for each run: the stack keeps it
     folder.mkdir(exist_ok=True)
@@ -149,6 +172,8 @@ def main():
     file = folder / "faults.json"
     file.write_text("{}")
     compose = ["docker", "compose", "--env-file", APPS / "loadgen/load.env", "--file", APPS / "compose.yaml"]
+    if args.alerts:
+        compose += ["--file", APPS / "compose.observability.yaml"]
     env = os.environ | {
         "DISHPATCH_FAULTS_FOLDER": str(folder),
         "DISHPATCH_LOAD_PROFILE": args.profile,
@@ -163,12 +188,15 @@ def main():
     load = subprocess.Popen([*compose, "run", "--rm", "loadgen"], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     try:
         time.sleep(15)  # the sign-ins and the first connections
+        begin = time.time()
         before = watch(args.seconds[0])
+        change = time.time()
         took = run_steps(args.steps, file, compose, env)
         during = watch(max(args.seconds[1] - took, EVERY), before.looks[-1])
         file.write_text("{}")
         subprocess.run(["docker", "rm", "--force", NEW_VERSION], check=False, capture_output=True)
         after = watch(args.seconds[2])
+        alerts = list(fired(begin, time.time(), change)) if args.alerts else []
         report = load.communicate(timeout=90)[0]
     finally:
         file.write_text("{}")
@@ -178,6 +206,11 @@ def main():
     print("| | before | during | after |\n| --- | --- | --- | --- |")
     for (what, first), (_, second), (_, third) in zip(before.rows(), during.rows(), after.rows(), strict=True):
         print(f"| {what} | {first} | {second} | {third} |")
+    if args.alerts:
+        print(f"\nAlerts: {sum(count for _, _, count, *_ in alerts)}, from {len({service for _, service, *_ in alerts})} services\n")
+        print("| alert | service | how many | where | first | last |\n| --- | --- | --- | --- | --- | --- |")
+        for row in alerts:
+            print("| " + " | ".join(map(str, row)) + " |")
     print("\nThe customers' side:")
     print("\n".join(line for line in report.splitlines() if re.search(r"orders_|live_|✗|checks_failed|http_req_duration|dropped|reason", line)))
 
