@@ -938,3 +938,25 @@ The rule takes the share of failures of the last two minutes. In every such wind
 The rush is one top. A day also has the quiet hours, where few requests make every share jump, and the way down, where fewer orders are delivered than a minute ago were paid.
 
 </details>
+
+## B5: the service catalog and the SLOs
+
+1. An alert says "the p95 is above one second". What does an SLO say that this does not?
+
+<details>
+<summary>Answer</summary>
+
+How much is allowed. "99% of the requests in 30 days" leaves a budget of 1%, and the question becomes how fast it is used up. A short peak at night may be fine.
+
+</details>
+
+2. Why must the goal of a latency SLO be one of the histogram's buckets?
+
+<details>
+<summary>Answer</summary>
+
+A histogram only knows how many requests were below each of its limits. For "within one second" there must be a bucket that ends at one second.
+
+**The trap:** without that bucket the query is no error. It just finds nothing, and the SLO looks perfect or empty.
+
+</details>

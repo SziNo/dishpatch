@@ -1453,3 +1453,40 @@ From `settings.js`:
 ```js
 /** How long a customer waits now, compared with the busiest hour: at night there are fewer orders too. */
 ```
+
+## B5: the service catalog and the SLOs
+
+**What:** `apps/catalog/services.json` says for a program who calls whom, who owns what, and what happens without each part. `apps/catalog/slos.yaml` has nine SLOs in Sloth's format, and Sloth makes
+Prometheus rules out of them.
+
+### Decisions
+
+| Decision                                            | Why                                                                                                                                    | Rejected                                                        |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Sloth's own format                                  | on 2026-12-26 Sloth 0.16.0 still names only OpenSLO `v1alpha` in its README; its own format has all features and a Kubernetes resource | OpenSLO                                                         |
+| the made rules are in Git, and the CI compares them | the platform copies `apps/` and needs no Sloth; a change can be reviewed                                                               | making them at the start                                        |
+| no burn rate alerts                                 | they would change the known alerts of every incident                                                                                   | switching them on                                               |
+| a small JSON file of our own for the catalog        | our programs need no package to read it, and "what happens without it" has its place                                                   | Backstage's format: it would need that part as free annotations |
+| `without` for each call                             | this is what whoever investigates asks first: can this explain what I see?                                                             | only names                                                      |
+| the calls are compared with a real trace            | a drawing that nobody checks is wrong after a month                                                                                    | only the static check                                           |
+
+### Results
+
+- `scripts/observability-check.sh`: the trace of one order has exactly the five calls of the catalog.
+- `scripts/compose-check.sh`: every metric, label and bucket of the nine SLOs exists in the running services.
+- **What this check found:** Prometheus had only six of the nine SLOs. Sloth writes one YAML document for each service, and Prometheus reads the first one and leaves out the rest without a warning.
+  `scripts/slo-rules.sh` makes one document of them now. Without the count of the SLOs in the check, the payment provider's and the workers' SLOs would have been empty for ever.
+
+### The code, with its comments
+
+From `check-alerts.py`:
+
+```python
+# Of the SLOs one window is enough: Sloth writes the same query for each. Its own metrics (slo:...) are made of these.
+```
+
+From `slo-rules.sh`:
+
+```bash
+# Sloth writes a YAML document for each service, and Prometheus reads only the first one, without a word: so make it one.
+```

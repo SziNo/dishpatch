@@ -33,7 +33,7 @@ The phases A0 to A11 built the system. Part B makes it a better target for testi
 | B2    | change events, the offline dataset of incidents                               | done        |
 | B3    | the format of a diagnosis, the scorer                                         | done        |
 | B4    | a day's traffic, slow and flapping faults                                     | done        |
-| B5    | the service catalog, SLOs as code                                             | not started |
+| B5    | the service catalog, SLOs as code                                             | done        |
 | B6    | prompt injection                                                              | not started |
 | B7    | a bad release                                                                 | not started |
 | B8    | a noisy neighbour                                                             | not started |
@@ -99,6 +99,7 @@ To send simulated customers, or to break something on purpose, see `apps/loadgen
 - [`apps/loadgen/README.md`](apps/loadgen/README.md): the simulated customers and their profiles.
 - [`docs/incidents/`](docs/incidents/README.md): failures on purpose, each with its real cause, its alerts and measured numbers.
 - [`apps/alerts/`](apps/alerts/README.md) and [`docs/runbooks/`](docs/runbooks/README.md): the alert rules, and what to do for each.
+- [`apps/catalog/`](apps/catalog/README.md): who calls whom, who owns what, and the SLOs, for programs.
 - [`dataset/`](dataset/README.md): the same failures as files, for testing a program that looks for causes.
 - [`docs/before-the-platform.md`](docs/before-the-platform.md): everything the platform has to provide.
 - [`apps/db/README.md`](apps/db/README.md): the roles, the setup SQL, the schemas, new migrations.

@@ -74,6 +74,12 @@ public sealed class FlowTests(DemoDatabase demo) : IAsyncLifetime
         Assert.Equal(Enumerable.Repeat("capture", 4), _payments.Settlements.Select(call => call.Action));
         Assert.All(_payments.Settlements, call => Assert.StartsWith($"00-{TraceId}-", call.TraceParent, StringComparison.Ordinal));
         Assert.Equal(1, await _api.Metric("dishpatch_order_time_to_status_seconds_count", "status=\"accepted\""));
+        // The SLO "messages-fresh" of each consumer stands on this metric.
+        foreach (var (service, queue) in new[] { (_api, "queue=\"status\""), (kitchen, "queue=\"kitchen\""), (dispatch, "queue=\"dispatch\"") })
+        {
+            Assert.InRange(await service.Metric("dishpatch_message_wait_seconds_count", queue), 1, double.MaxValue);
+        }
+
         foreach (var service in new[] { _api, kitchen, dispatch })
         {
             var lines = service.Output.Split('\n').Where(line => line.Contains($"{order}", StringComparison.Ordinal)).ToList();

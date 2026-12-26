@@ -1,0 +1,129 @@
+# The service level objectives, in the format of Sloth (https://sloth.dev). scripts/slo-rules.sh makes alerts/slo-rules.yaml out of them.
+# On Kubernetes the same content is the "spec" of a PrometheusServiceLevel.
+#
+# No alerts here: the catalog of incidents says which alerts belong to each one, and more alerts would change that. The platform can
+# switch the burn rate alerts on.
+---
+version: prometheus/v1
+service: dishpatch-api
+slos:
+  - name: requests-succeed
+    objective: 99.5
+    description: Requests to the API that are not answered with a 5xx
+    sli:
+      events:
+        error_query: |
+          sum(rate(http_server_request_duration_seconds_count{job="dishpatch-api",http_route!="/api/hubs/live",http_response_status_code=~"5.."}[{{.window}}])) or vector(0)
+        total_query: |
+          sum(rate(http_server_request_duration_seconds_count{job="dishpatch-api",http_route!="/api/hubs/live"}[{{.window}}]))
+    alerting:
+      page_alert: { disable: true }
+      ticket_alert: { disable: true }
+  - name: requests-fast
+    objective: 99
+    description: Requests to the API answered within one second
+    sli:
+      events:
+        error_query: |
+          sum(rate(http_server_request_duration_seconds_count{job="dishpatch-api",http_route!="/api/hubs/live"}[{{.window}}])) - sum(rate(http_server_request_duration_seconds_bucket{job="dishpatch-api",http_route!="/api/hubs/live",le="1.0"}[{{.window}}]))
+        total_query: |
+          sum(rate(http_server_request_duration_seconds_count{job="dishpatch-api",http_route!="/api/hubs/live"}[{{.window}}]))
+    alerting:
+      page_alert: { disable: true }
+      ticket_alert: { disable: true }
+  - name: orders-can-be-placed
+    objective: 99.5
+    description: Checkouts that are not answered with a 5xx
+    sli:
+      events:
+        error_query: |
+          sum(rate(http_server_request_duration_seconds_count{job="dishpatch-api",http_route="/api/orders/",http_request_method="POST",http_response_status_code=~"5.."}[{{.window}}])) or vector(0)
+        total_query: |
+          sum(rate(http_server_request_duration_seconds_count{job="dishpatch-api",http_route="/api/orders/",http_request_method="POST"}[{{.window}}]))
+    alerting:
+      page_alert: { disable: true }
+      ticket_alert: { disable: true }
+  - name: orders-delivered-in-time
+    objective: 90
+    description: Orders delivered within three minutes, at simulation speed 1
+    sli:
+      events:
+        error_query: |
+          sum(rate(dishpatch_order_time_to_status_seconds_count{status="delivered"}[{{.window}}])) - sum(rate(dishpatch_order_time_to_status_seconds_bucket{status="delivered",le="180.0"}[{{.window}}]))
+        total_query: |
+          sum(rate(dishpatch_order_time_to_status_seconds_count{status="delivered"}[{{.window}}]))
+    alerting:
+      page_alert: { disable: true }
+      ticket_alert: { disable: true }
+  - name: live-updates-fresh
+    objective: 99
+    description: Changes that reach the open pages within two seconds
+    sli:
+      events:
+        error_query: |
+          sum(rate(dishpatch_live_delay_seconds_count{}[{{.window}}])) - sum(rate(dishpatch_live_delay_seconds_bucket{le="2.0"}[{{.window}}]))
+        total_query: |
+          sum(rate(dishpatch_live_delay_seconds_count{}[{{.window}}]))
+    alerting:
+      page_alert: { disable: true }
+      ticket_alert: { disable: true }
+  - name: messages-fresh
+    objective: 99
+    description: Status messages taken from the queue within five seconds
+    sli:
+      events:
+        error_query: |
+          sum(rate(dishpatch_message_wait_seconds_count{queue="status"}[{{.window}}])) - sum(rate(dishpatch_message_wait_seconds_bucket{queue="status",le="5.0"}[{{.window}}]))
+        total_query: |
+          sum(rate(dishpatch_message_wait_seconds_count{queue="status"}[{{.window}}]))
+    alerting:
+      page_alert: { disable: true }
+      ticket_alert: { disable: true }
+---
+version: prometheus/v1
+service: dishpatch-payment-provider
+slos:
+  - name: payments-fast
+    objective: 95
+    description: Approved payments within one second, seen from the API
+    sli:
+      events:
+        error_query: |
+          sum(rate(dishpatch_payment_duration_seconds_count{result="approved"}[{{.window}}])) - sum(rate(dishpatch_payment_duration_seconds_bucket{result="approved",le="1.0"}[{{.window}}]))
+        total_query: |
+          sum(rate(dishpatch_payment_duration_seconds_count{result="approved"}[{{.window}}]))
+    alerting:
+      page_alert: { disable: true }
+      ticket_alert: { disable: true }
+---
+version: prometheus/v1
+service: dishpatch-kitchen-worker
+slos:
+  - name: messages-fresh
+    objective: 99
+    description: Messages taken from the queue within five seconds
+    sli:
+      events:
+        error_query: |
+          sum(rate(dishpatch_message_wait_seconds_count{queue="kitchen"}[{{.window}}])) - sum(rate(dishpatch_message_wait_seconds_bucket{queue="kitchen",le="5.0"}[{{.window}}]))
+        total_query: |
+          sum(rate(dishpatch_message_wait_seconds_count{queue="kitchen"}[{{.window}}]))
+    alerting:
+      page_alert: { disable: true }
+      ticket_alert: { disable: true }
+---
+version: prometheus/v1
+service: dishpatch-dispatch-worker
+slos:
+  - name: messages-fresh
+    objective: 99
+    description: Messages taken from the queue within five seconds
+    sli:
+      events:
+        error_query: |
+          sum(rate(dishpatch_message_wait_seconds_count{queue="dispatch"}[{{.window}}])) - sum(rate(dishpatch_message_wait_seconds_bucket{queue="dispatch",le="5.0"}[{{.window}}]))
+        total_query: |
+          sum(rate(dishpatch_message_wait_seconds_count{queue="dispatch"}[{{.window}}]))
+    alerting:
+      page_alert: { disable: true }
+      ticket_alert: { disable: true }

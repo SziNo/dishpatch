@@ -72,6 +72,8 @@ without AWS.
 
 ### SLIs
 
+The first ones are SLOs as code: [`apps/catalog`](../apps/catalog/README.md), with the owners and the calls between the services. The triage may read all of it.
+
 | SLI                     | Good means                                                                                           |
 | ----------------------- | ---------------------------------------------------------------------------------------------------- |
 | order placement success | `POST /api/orders/` answers below 500                                                                |

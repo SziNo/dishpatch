@@ -1,0 +1,204 @@
+{
+  "format": 1,
+  "system": "dishpatch",
+  "runbooks": "docs/runbooks/{alert}.md",
+  "services": [
+    {
+      "name": "dishpatch-api",
+      "kind": "service",
+      "owner": "team-ordering",
+      "does": "Restaurants, menus, carts, orders and the live updates. The only one that writes the orders",
+      "calls": [
+        {
+          "to": "dishpatch-payment-provider",
+          "how": "http",
+          "for": "takes the payment while the customer waits",
+          "without": "no new order can be paid; the rest works"
+        },
+        {
+          "to": "dishpatch-kitchen-worker",
+          "how": "queue",
+          "queue": "kitchen",
+          "for": "paid orders, and what the staff decide",
+          "without": "paid orders wait in the queue"
+        }
+      ],
+      "uses": [
+        {
+          "resource": "postgres",
+          "without": "nothing works"
+        },
+        {
+          "resource": "valkey",
+          "without": "menus come from the database, and live updates reach only pages of the same copy"
+        },
+        {
+          "resource": "sqs",
+          "without": "messages wait in the outbox"
+        },
+        {
+          "resource": "identity-provider",
+          "without": "nobody can sign in; those who are signed in go on"
+        }
+      ],
+      "slos": [
+        "requests-succeed",
+        "requests-fast",
+        "orders-can-be-placed",
+        "orders-delivered-in-time",
+        "live-updates-fresh",
+        "messages-fresh"
+      ],
+      "alerts": [
+        "ApiErrorRateHigh",
+        "ApiLatencyHigh",
+        "DatabasePoolExhausted",
+        "CacheHitRateLow",
+        "LiveConnectionsUnstable",
+        "PaymentCircuitOpen",
+        "OrdersNotPaid",
+        "QueueBacklog",
+        "QueueMessagesOld",
+        "QueueReaderPaused",
+        "MessagesFailing",
+        "DeadLettersPresent",
+        "OutboxNotDraining",
+        "ServiceDown",
+        "ProcessRestarted",
+        "CpuHigh",
+        "MemoryHigh",
+        "ThreadPoolSaturated"
+      ]
+    },
+    {
+      "name": "dishpatch-payment-provider",
+      "kind": "external",
+      "owner": "payment-company",
+      "does": "Takes the payments. It stands for a company that we can only call",
+      "calls": [],
+      "uses": [],
+      "slos": ["payments-fast"],
+      "alerts": [
+        "PaymentCallsFailing",
+        "PaymentSlow",
+        "ServiceDown",
+        "ProcessRestarted",
+        "CpuHigh",
+        "MemoryHigh",
+        "ThreadPoolSaturated"
+      ]
+    },
+    {
+      "name": "dishpatch-kitchen-worker",
+      "kind": "worker",
+      "owner": "team-kitchen",
+      "does": "Cooks the paid orders",
+      "calls": [
+        {
+          "to": "dishpatch-dispatch-worker",
+          "how": "queue",
+          "queue": "dispatch",
+          "for": "orders that are ready",
+          "without": "ready orders wait in the queue"
+        },
+        {
+          "to": "dishpatch-api",
+          "how": "queue",
+          "queue": "status",
+          "for": "each step of an order",
+          "without": "customers see an old status"
+        }
+      ],
+      "uses": [
+        {
+          "resource": "postgres",
+          "without": "messages wait in the queue"
+        },
+        {
+          "resource": "sqs",
+          "without": "messages wait in the outbox"
+        }
+      ],
+      "slos": ["messages-fresh"],
+      "alerts": [
+        "DatabasePoolExhausted",
+        "OrdersStartLate",
+        "QueueBacklog",
+        "QueueMessagesOld",
+        "QueueReaderPaused",
+        "MessagesFailing",
+        "DeadLettersPresent",
+        "OutboxNotDraining",
+        "ServiceDown",
+        "ProcessRestarted",
+        "CpuHigh",
+        "MemoryHigh",
+        "ThreadPoolSaturated"
+      ]
+    },
+    {
+      "name": "dishpatch-dispatch-worker",
+      "kind": "worker",
+      "owner": "team-delivery",
+      "does": "Gives each ready order to a courier, and follows it",
+      "calls": [
+        {
+          "to": "dishpatch-api",
+          "how": "queue",
+          "queue": "status",
+          "for": "each step of an order",
+          "without": "customers see an old status"
+        }
+      ],
+      "uses": [
+        {
+          "resource": "postgres",
+          "without": "messages wait in the queue"
+        },
+        {
+          "resource": "sqs",
+          "without": "messages wait in the outbox"
+        }
+      ],
+      "slos": ["messages-fresh"],
+      "alerts": [
+        "DatabasePoolExhausted",
+        "DeliveriesFallingBehind",
+        "QueueBacklog",
+        "QueueMessagesOld",
+        "QueueReaderPaused",
+        "MessagesFailing",
+        "DeadLettersPresent",
+        "OutboxNotDraining",
+        "ServiceDown",
+        "ProcessRestarted",
+        "CpuHigh",
+        "MemoryHigh",
+        "ThreadPoolSaturated"
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "name": "postgres",
+      "kind": "database",
+      "owner": "team-platform"
+    },
+    {
+      "name": "valkey",
+      "kind": "cache",
+      "owner": "team-platform"
+    },
+    {
+      "name": "sqs",
+      "kind": "queue",
+      "owner": "team-platform",
+      "queues": ["kitchen", "dispatch", "status"]
+    },
+    {
+      "name": "identity-provider",
+      "kind": "sign-in",
+      "owner": "team-platform"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks alerts/rules.yaml against a running local stack and its Prometheus (port 9090).
+"""Checks alerts/rules.yaml and alerts/slo-rules.yaml against a running local stack and its Prometheus (port 9090).
 
 1. Prometheus has loaded every rule, and evaluates it without an error.
 2. Every metric and every label in a rule exists right now in the services' own metrics.
@@ -63,13 +63,19 @@ def check():
     catalog = (APPS / "shared/src/Dishpatch.Shared/Faults/FaultCatalog.cs").read_text()
     secrets = [*re.findall(r'const string \w+ = "([a-z]+\.[a-z-]+)"', catalog), "dishpatch_faults", "FaultSwitch"]
     rules = [rule for group in ask("rules", type="alert")["groups"] for rule in group["rules"]]
+    # Of the SLOs one window is enough: Sloth writes the same query for each. Its own metrics (slo:...) are made of these.
+    slos = [rule for group in ask("rules", type="record")["groups"] for rule in group["rules"] if rule["name"] == "slo:sli_error:ratio_rate5m"]
+    if len(slos) != (APPS / "catalog/slos.yaml").read_text().count("- name:"):
+        problems.append(f"Prometheus has {len(slos)} SLOs, and catalog/slos.yaml has others")
     if len(secrets) < 10:
         problems.append("the names of the faults were not found in FaultCatalog.cs")
     if len(rules) != text.count("- alert:"):
         problems.append(f"Prometheus has {len(rules)} of {text.count('- alert:')} rules")
 
-    for rule in rules:
-        said = json.dumps([rule["name"], rule["query"], rule["labels"], rule["annotations"]])
+    for rule in [*rules, *slos]:
+        if "annotations" not in rule:
+            rule["name"] = rule["labels"]["sloth_id"]
+        said = json.dumps([rule["name"], rule["query"], rule["labels"], rule.get("annotations")])
         problems += [f"{rule['name']}: gives the answer away with \"{word}\"" for word in secrets if word.lower() in said.lower()]
         if rule["health"] != "ok":
             problems.append(f"{rule['name']}: {rule['health']} {rule.get('lastError', '')}")
@@ -87,11 +93,15 @@ def check():
             if metric != "up" and base not in tests:
                 problems.append(f"{rule['name']}: no test names {base}")
             for matcher in matchers:
+                if matcher["name"] == "le":
+                    if not any(one["le"] == matcher["value"] for one in series):
+                        problems.append(f"{rule['name']}: {metric} has no bucket {matcher['value']}")
+                    continue
                 problems += [f'{rule["name"]}: no test names {matcher["name"]}="{value}"' for value in values(matcher)
                              if matcher["name"] not in OURS and value not in tests]
         problems += [f"{rule['name']}: nothing has the label {label}" for label in set(groupings(tree)) - known - {"le"}]
 
-    return problems, len(rules)
+    return problems, len(rules) + len(slos)
 
 
 def main():
@@ -102,7 +112,7 @@ def main():
         except OSError as error:
             problems, count = [f"Prometheus does not answer: {error}"], 0
         if not problems:
-            print(f"PASS  {count} alert rules: every metric and label exists, and none gives the answer away")
+            print(f"PASS  {count} rules for alerts and SLOs: every metric and label exists, and none gives the answer away")
             return 0
         time.sleep(5)
     print("\n".join(problems))
