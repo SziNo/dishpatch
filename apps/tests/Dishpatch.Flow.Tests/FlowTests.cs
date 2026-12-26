@@ -32,6 +32,8 @@ public sealed class FlowTests(DemoDatabase demo) : IAsyncLifetime
         await Task.WhenAll(_queues.InitializeAsync().AsTask(), _valkey.StartAsync(Cancel));
         _issuer = await TestIssuer.Start(Cancel);
         _payments = await FakePayments.Start(Cancel);
+        // The tests share the database. A payment that the last test left open would be settled by this test's API.
+        await demo.Database.Query("dishpatch_api", "UPDATE dishpatch.payment_settlements SET next_try_at = NULL", Cancel);
         _api = await Api();
     }
 

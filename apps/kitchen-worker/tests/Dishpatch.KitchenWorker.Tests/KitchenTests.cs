@@ -52,12 +52,14 @@ public sealed class KitchenTests(DemoDatabase demo) : IAsyncLifetime
     [Fact]
     public async Task Staff_decide_about_an_order_and_a_late_decision_changes_nothing()
     {
-        await Serve(speed: 2); // the simulation would wait a minute for the staff
+        await Serve(speed: 2, retrySeconds: 1); // the simulation would wait a minute for the staff
         var (cooked, refused) = (Guid.NewGuid(), Guid.NewGuid());
 
-        // The commands are there before the orders: they fail first, and come back.
+        // The commands are there before the orders: they fail first, and come back. Without a wait between the tries
+        // all five could be over before the order is there.
         await Command(cooked, "accept");
         await Command(refused, "reject");
+        await Task.Delay(1500, Cancel);
         await _queues.Send("kitchen", "order.paid", Paid(cooked, staffed: true));
         await _queues.Send("kitchen", "order.paid", Paid(refused, staffed: true));
 
@@ -230,7 +232,7 @@ public sealed class KitchenTests(DemoDatabase demo) : IAsyncLifetime
 
     private Task<List<string>> Sql(string sql) => demo.Database.Query("dishpatch_kitchen", sql, Cancel);
 
-    private async Task<ServiceProcess> Serve(int speed = 100, string? kitchenUrl = null, int? staffWait = null, FaultFolder? faults = null)
+    private async Task<ServiceProcess> Serve(int speed = 100, string? kitchenUrl = null, int? staffWait = null, FaultFolder? faults = null, int retrySeconds = 0)
     {
         var settings = demo.Database.Settings("DISHPATCH_DB_PASSWORD", "dishpatch_kitchen");
         foreach (var (name, value) in _queues.Settings("kitchen", "dispatch", "status"))
@@ -238,6 +240,7 @@ public sealed class KitchenTests(DemoDatabase demo) : IAsyncLifetime
             settings[name] = value;
         }
 
+        settings["DISHPATCH_QUEUE_RETRY_SECONDS"] = $"{retrySeconds}";
         settings["DISHPATCH_SIMULATION_SPEED"] = $"{speed}";
         foreach (var (name, value) in faults?.Settings ?? [])
         {
