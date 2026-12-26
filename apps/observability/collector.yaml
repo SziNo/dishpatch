@@ -1,0 +1,26 @@
+# Added to the image's own collector configuration: the containers' logs. Docker sends each line of standard output
+# as one record, and the line is the JSON that the service wrote. On the platform an agent on the node does this.
+receivers:
+  fluent_forward:
+    endpoint: 0.0.0.0:24224
+
+processors:
+  transform/lines:
+    error_mode: ignore # a line that is not JSON stays as it is
+    log_statements:
+      - context: log
+        statements:
+          - set(log.cache, ParseJSON(log.body)) where IsMatch(log.body, "^\\{")
+          - set(log.attributes["service.name"], log.cache["service"])
+          - set(log.severity_text, log.cache["level"])
+          - set(log.trace_id.string, log.cache["trace_id"]) where log.cache["trace_id"] != nil
+          - set(log.span_id.string, log.cache["span_id"]) where log.cache["span_id"] != nil
+          - delete_key(log.attributes, "container_id")
+  groupbyattrs/service:
+    keys: [service.name]
+
+service:
+  pipelines:
+    logs:
+      receivers: [otlp, fluent_forward]
+      processors: [transform/lines, groupbyattrs/service, batch]

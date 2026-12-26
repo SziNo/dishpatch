@@ -1,0 +1,33 @@
+# Adds Grafana, Prometheus, Loki and Tempo to the local stack:
+#   docker compose --file apps/compose.yaml --file apps/compose.observability.yaml up --build --wait
+# Then http://localhost:3000. It is a file of its own because the image is large (almost 4 GB), and the stack works without it.
+
+x-observed: &observed
+  environment:
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://observability:4318
+    OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  # "docker compose logs" still works. Without "async", a container could not start before the collector.
+  logging:
+    driver: fluentd
+    options:
+      fluentd-address: 127.0.0.1:24224
+      fluentd-async: "true"
+
+services:
+  observability:
+    image: grafana/otel-lgtm:0.44.0@sha256:9fe7517699e00adb1573b52f5c6217813b1360090629e1f115e2d9f5721a53a2
+    environment:
+      OTELCOL_EXTRA_ARGS: --config=file:/collector.yaml
+    ports:
+      - 127.0.0.1:3000:3000 # Grafana, without a sign-in: only for this machine
+      - 127.0.0.1:9090:9090 # Prometheus
+      - 127.0.0.1:3200:3200 # Tempo
+      - 127.0.0.1:24224:24224 # the logs, from Docker itself and not from the inner network
+    volumes:
+      - ./observability/prometheus.yaml:/otel-lgtm/prometheus.yaml:ro
+      - ./observability/collector.yaml:/collector.yaml:ro
+
+  api: *observed
+  payment-provider: *observed
+  kitchen-worker: *observed
+  dispatch-worker: *observed

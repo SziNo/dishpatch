@@ -733,3 +733,38 @@ It runs only on developers' machines and in the CI, with patterns that we write 
 next one that is not harmless.
 
 </details>
+
+## A10b: the local stack with observability, and measurements
+
+1. The observability workflow is red on `main`. Was a broken commit let through on purpose?
+
+<details>
+<summary>Answer</summary>
+
+Yes, that is the price of the decision: this check runs after the merge, so that no pull request waits for an image of almost 4 GB. The next pull
+request repairs it. The required checks still protect the parts that are most likely to break: each service's step of the trace has its own test.
+
+</details>
+
+2. Why does Prometheus read `/metrics` here, when the image could also take the metrics with OTLP?
+
+<details>
+<summary>Answer</summary>
+
+The platform's Prometheus reads `/metrics` too. With OTLP some labels would have other names, and an alert rule that works locally could find
+nothing on the platform.
+
+</details>
+
+3. During the rush the metric says that the API uses about 300 MB, and `docker stats` says 175 MiB. Which one is wrong?
+
+<details>
+<summary>Answer</summary>
+
+None. The metric is the working set of the process: it also counts pages of files that are mapped into memory, such as the framework's
+libraries. `docker stats` shows the memory of the container's cgroup, without the file cache that can be given back.
+
+**The trap:** the limit of a pod is about the cgroup. Whoever compares `dotnet_process_memory_working_set_bytes` with the limit gets a wrong
+alarm. On the platform, `container_memory_working_set_bytes` is the number to compare.
+
+</details>

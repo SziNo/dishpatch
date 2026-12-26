@@ -160,7 +160,10 @@ jobs:
         run: uvx zizmor@1.33.1 --offline .
       - name: shellcheck
         run: shellcheck apps/scripts/*.sh
-      - name: apps/compose.yaml
-        run: docker compose --file apps/compose.yaml config --quiet
+      # Only the syntax: no image is downloaded. The second file has its own workflow, observability.yml.
+      - name: The compose files
+        run: |
+          docker compose --file apps/compose.yaml config --quiet
+          docker compose --file apps/compose.yaml --file apps/compose.observability.yaml config --quiet
       - name: Prettier (Markdown, YAML, JSON)
         run: npx --yes prettier@3.10.3 --check .

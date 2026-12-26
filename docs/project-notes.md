@@ -158,7 +158,7 @@ apps/scripts/measure-startup.sh dishpatch-api:local 7 1      # and 0.25 instead 
 - "Ready" is the time from `docker start` to the first 200 on `/readyz`. The memory after the start was 22 to 24 MiB in
   every case.
 - **ReadyToRun helps only a little here** (30 ms with one CPU): the framework in the base image is already compiled
-  ahead of time, and our own code is still small. It is kept because it costs 3 MB, and is measured again in A10.
+  ahead of time, and our own code is still small. It is kept because it costs 3 MB, and is measured again in A10 (it helps much more there).
 - Native AOT was not tried for `api`: EF Core comes in A2, and its support for AOT is still experimental. The candidate
   is `payment-provider` (A4b).
 - To see whether the tests notice a mistake, six were made on purpose in copies of the code: the port check by `Host`, no
@@ -1041,4 +1041,87 @@ From `ReadinessGate.cs`:
 /// Closed while this copy is not ready. Kubernetes sends no request to such a pod, but a queue knows
 /// nothing about readiness: the pod would take messages, fail, and hide each one from the healthy copies.
 /// The answer is the one of /readyz, so there is one meaning of "ready".
+```
+
+## A10b: the local stack with observability, and measurements
+
+**What:** `compose.observability.yaml` adds Grafana, Prometheus, Loki and Tempo to the local stack. A new check follows one order through all
+three. The start, the memory and the two big load profiles are measured.
+
+### Decisions
+
+| Decision                                                                                 | Why                                                                                                                                                  | Rejected                                                                                           |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| a second compose file                                                                    | the image is almost 4 GB; the other checks and a quick start do not need it                                                                          | a part of `compose.yaml`; a compose profile, which cannot turn the tracing of the services on      |
+| Prometheus reads `/metrics` of each service                                              | the platform does it the same way, so names and labels are the same as there                                                                         | sending the metrics with OTLP, which renames labels                                                |
+| Docker's `fluentd` log driver sends standard output                                      | the services do nothing special: they write JSON lines, as on the platform                                                                           | an agent that reads Docker's socket: that is root on the machine; logs with OTLP from the services |
+| the collector takes `trace_id` and `service` out of the line                             | Loki can then find the lines of one trace                                                                                                            | labels for each trace id, which Loki cannot bear                                                   |
+| the observability check has its own workflow: after each merge and by hand, not required | Szino's decision: no pull request waits for this image (971 MB to download, 3.8 GB on the disk)                                                      | a step of the required job `image`                                                                 |
+| no nightly run                                                                           | every image and package is pinned, so without a commit nothing new can be found                                                                      | a schedule                                                                                         |
+| the check uses the same image as the developer                                           | Tempo, Loki, Prometheus and the collector as single images are about 320 MB to download, but then the CI tests another setup than the one people use | a small second stack only for the CI                                                               |
+| the check gives the order its trace id                                                   | it knows what to look for in Tempo and Loki                                                                                                          | looking for "some" trace                                                                           |
+
+### Results
+
+Measured on 2026-12-26 on the developer's machine (WSL2), 7 starts each, 256 MB of memory, with the local stack running:
+
+| Service              | Image  | Ready, 1 CPU (median, slowest) | Ready, 0.25 CPU (median, slowest) | Memory after the start |
+| -------------------- | ------ | ------------------------------ | --------------------------------- | ---------------------- |
+| `api`                | 244 MB | 1396 ms, 1431 ms               | 6515 ms, 8775 ms                  | 59 to 61 MiB           |
+| `api`, no ReadyToRun | 209 MB | 2070 ms, 2150 ms               | 9505 ms, 11191 ms                 | 62 to 70 MiB           |
+| `payment-provider`   | 186 MB | 403 ms, 418 ms                 | 1194 ms, 1498 ms                  | 22 to 23 MiB           |
+| `kitchen-worker`     | 218 MB | 966 ms, 1013 ms                | 5405 ms, 5494 ms                  | 52 to 54 MiB           |
+| `dispatch-worker`    | 218 MB | 935 ms, 1067 ms                | 4351 ms, 6445 ms                  | 52 to 54 MiB           |
+
+```bash
+apps/scripts/measure-all.sh 7 1      # and 0.25 instead of 1; the local stack must be running
+```
+
+- **ReadyToRun is worth it now:** the API starts in two thirds of the time. In A1 it was only 30 ms. It costs 35 MB of image.
+- **With a quarter of a processor the API needs up to 9 seconds.** A startup probe has to allow for that, or the pod is ended while it starts.
+- Under load the API used 175 MiB in `docker stats`, and 300 MB in its own metric. The metric also counts the mapped files: for one process of
+  203 MB, `/proc/<pid>/status` showed 110 MB of them. The limit of a pod does not count most of these.
+
+The two big load profiles, in their full length. **Neither came near a limit:** no failed check (`rush` 57297 checks, `spike` 25828), no
+waiting messages, the same p95 as without the crowd.
+
+| At the top of the profile       | `rush` (10 minutes) | `spike` (4 minutes) |
+| ------------------------------- | ------------------- | ------------------- |
+| requests to the API, per second | 134                 | 233                 |
+| p95 of the restaurant list      | <= 0.01 s           | <= 0.01 s           |
+| p95 of an order                 | <= 0.5 s            | <= 0.5 s            |
+| database connections in use     | 4 of 20             | 2 of 20             |
+| the API's CPU, in processors    | 0.47                | 0.54                |
+| orders placed in the whole run  | 1379                | 379                 |
+
+So these profiles do not break the system by themselves. The visitors mostly read menus, which come from the cache, and the number of orders is
+limited by the five demo customers. The whole tables are in `docs/incidents/busy-but-healthy.md`.
+
+### What was there already
+
+The CI of the pull requests was complete: backend, frontend, images, workflows, and the drift of the OpenAPI document (a test in the backend,
+`npm run types:check` in the frontend). The fast tests there still protect the trace: a request joins the caller's trace, a paid order leaves its
+message in the same trace, and the kitchen stays in it. **What only the new workflow sees:** the whole way through all four services, and the
+configuration of the collector and of Prometheus. A mistake there is found after the merge, and the next pull request repairs it.
+
+The CSP was measured in a real browser in A7, and `browser-check.sh` does it in every pull request.
+
+### For the platform
+
+- Requests and limits for the pods can start from the table above. The numbers come from one developer's machine, not from EKS.
+- An agent on the node has to do what `observability/collector.yaml` does here: read the JSON line, and keep `trace_id`.
+- Grafana has no sign-in here, so its port is open on `127.0.0.1` only.
+
+### The code, with its comments
+
+From `observability/collector.yaml`:
+
+```yaml
+error_mode: ignore # a line that is not JSON stays as it is
+```
+
+From `compose.observability.yaml`:
+
+```yaml
+# "docker compose logs" still works. Without "async", a container could not start before the collector.
 ```
