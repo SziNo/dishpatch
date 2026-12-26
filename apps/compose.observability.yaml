@@ -33,3 +33,4 @@ services:
   payment-provider: *observed
   kitchen-worker: *observed
   dispatch-worker: *observed
+  sales-report: *observed

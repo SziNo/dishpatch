@@ -22,7 +22,11 @@ def main() -> int:
     catalog = json.loads((APPS / "catalog/services.json").read_text())
     services = {service["name"]: service for service in catalog["services"]}
     resources = {resource["name"] for resource in catalog["resources"]}
-    images = set(re.findall(r"image: (dishpatch-[\w-]+):local", (APPS / "compose.yaml").read_text())) - {"dishpatch-loadgen", "dishpatch-frontend"}
+    compose = (APPS / "compose.yaml").read_text()
+    images = set(re.findall(r"image: (dishpatch-[\w-]+):local", compose)) - {"dishpatch-loadgen", "dishpatch-frontend"}
+    # A job has no image of its own: it is a command of the api's.
+    images |= {name for name, service in services.items()
+               if service["kind"] == "job" and f"command: [{name.removeprefix('dishpatch-')}]" in compose}
     named = json.loads((ROOT / "dataset/diagnosis.schema.json").read_text())["properties"]["causes"]["items"]["properties"]["service"]["enum"]
     queues = set(re.findall(r"^  dishpatch-(\w+) \{", (APPS / "queues/elasticmq.conf").read_text(), re.MULTILINE))
     rules = set(re.findall(r"- alert: (\w+)", (APPS / "alerts/rules.yaml").read_text()))
@@ -36,7 +40,7 @@ def main() -> int:
             if call["to"] not in services or call["how"] not in ("http", "queue") or (call["how"] == "queue") != (call.get("queue") in queues):
                 problems.append(f"{name}: a call that cannot be: {call['to']} by {call['how']} {call.get('queue', '')}")
         problems += [f"{name}: there is no resource {use['resource']}" for use in service["uses"] if use["resource"] not in resources]
-        if service["slos"] != slos.get(name):
+        if service["slos"] != slos.get(name, []):
             problems.append(f"{name}: its SLOs are not those of slos.yaml")
     listed = {alert for service in services.values() for alert in service["alerts"]}
     problems += [f"{alert}: not in both of the catalog and rules.yaml" for alert in listed ^ rules]

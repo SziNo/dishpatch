@@ -1022,3 +1022,34 @@ The answer is right, only slow, and a test's database is almost empty. With 87 d
 The release does not change the tables. If it had removed a column, or had written data in a new form, the old version could not work with them any more.
 
 </details>
+
+## B8: a noisy neighbour
+
+1. One alert says that the checkout is slow. How do you see in the traces that the checkout is not the cause?
+
+<details>
+<summary>Answer</summary>
+
+Every database span is longer than before, also in the two workers, and also for the simplest queries. A bad checkout could not make the kitchen's queries slow.
+
+**The trap:** the checkout is only the first to cross the limit, because it makes the most queries one after the other.
+
+</details>
+
+2. Would more copies of the API help?
+
+<details>
+<summary>Answer</summary>
+
+No. The API is waiting, not computing: its processor use is even lower than before. More copies would open more connections to the same busy database.
+
+</details>
+
+3. Why does a limit of processors for the database belong to this scenario?
+
+<details>
+<summary>Answer</summary>
+
+A neighbour is noisy only when something is scarce. On 16 free processors nobody would notice the report.
+
+</details>

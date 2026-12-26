@@ -11,8 +11,23 @@ from [`Dishpatch.Shared`](../shared/README.md), the database settings from [`db/
 | `migrate`   | applies the missing migrations                              |
 | `seed-demo` | writes the demo data; does nothing when it is already there |
 
-A command signs in as the owner role, waits for another running command, and ends with 0 (done), 1 (failed) or 2 (no such
+| `sales-report` | reads what was sold, for the accounting; see below |
+
+`migrate` and `seed-demo` sign in as the owner role. Each waits for another running command, and ends with 0 (done), 1 (failed) or 2 (no such
 command).
+
+### The sales report
+
+For each dish and each of the last days it counts what was sold in the 7, 30 and 90 days before. It writes one log line for each dish with today's numbers, as the service
+`dishpatch-sales-report`. It signs in as `dishpatch_api`, in read-only transactions, and has no port and no metrics.
+
+| Variable                   | Default | Meaning                                          |
+| -------------------------- | ------- | ------------------------------------------------ |
+| `DISHPATCH_REPORT_DAYS`    | `30`    | so many days back, up to 366                     |
+| `DISHPATCH_REPORT_READERS` | `2`     | queries at the same time, and connections: to 50 |
+
+**It uses the database of the shop.** Run it at night and with few readers: with many it takes the processors away from the customers.
+Locally: `docker compose run --rm sales-report`.
 
 ## Endpoints
 

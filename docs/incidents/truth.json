@@ -949,6 +949,29 @@
       }
     ]
   },
+  "noisy-neighbour": {
+    "incidents": 1,
+    "causes": [
+      {
+        "service": "dishpatch-sales-report",
+        "what": "the accounting's report reads the shop's database with dozens of connections while the shop is open",
+        "category": "resource_contention",
+        "actions": ["stop_job"]
+      }
+    ],
+    "alertCount": 1,
+    "services": ["dishpatch-api"],
+    "alerts": [
+      {
+        "alert": "ApiLatencyHigh",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["/api/orders/"],
+        "firstSeconds": 80,
+        "role": "symptom"
+      }
+    ]
+  },
   "busy-but-healthy": {
     "incidents": 0,
     "causes": [],

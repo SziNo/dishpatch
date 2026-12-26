@@ -16,6 +16,8 @@ without AWS.
 - Four roles with a password each: owner, `api`, `kitchen`, `dispatch` ([db](../apps/db/README.md)).
 - The order of a deploy: `setup.sql` with `psql` as the master user, then `migrate`, then the services. `seed-demo` once: without couriers nothing is delivered.
 - TLS is on by default (`VerifyFull`). The RDS certificates come as a file: `DISHPATCH_DB_TLS_CA_FILE`.
+- The `sales-report` command of the `api` image is a CronJob for the night, with 2 readers. As a noisy neighbour it runs by day with 28 to 40. **The database's own metrics (CPU,
+  connections by `application_name`) should be collected:** locally there are none, and they would show this at once.
 - Each `api` pod can open 20 connections, and so can each worker: count them against `max_connections`.
 - **To check:** the master user owns the database that `db_name` made, so no extra `GRANT` is needed.
 

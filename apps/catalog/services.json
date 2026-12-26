@@ -176,6 +176,21 @@
         "MemoryHigh",
         "ThreadPoolSaturated"
       ]
+    },
+    {
+      "name": "dishpatch-sales-report",
+      "kind": "job",
+      "owner": "team-finance",
+      "does": "Counts for the accounting what was sold. It runs when somebody starts it, reads the shop's own database, and nobody waits for it",
+      "calls": [],
+      "uses": [
+        {
+          "resource": "postgres",
+          "without": "it fails, and can be started again"
+        }
+      ],
+      "slos": [],
+      "alerts": []
     }
   ],
   "resources": [

@@ -50,6 +50,8 @@ def step_text(step):
         return f"deploy:{step['deploy']}={step['value']}"
     if "release" in step:
         return f"release:{step['release']}"
+    if "report" in step:
+        return f"report:{step['report']}"
     return f"wait:{step['wait']}" if "wait" in step else f"{step['fault']}:{json.dumps(step.get('settings', {}))}"
 
 
@@ -127,12 +129,14 @@ def one(name, scenario, seed, folder):
     fired = export.export(folder, run["begin"], run["end"], list(deploys_of(run, before)))
     export.write_json(folder / "incident.json", {
         "format": 1, "id": folder.name, "from": export.iso(run["begin"]), "to": export.iso(run["end"]),
-        "services": ["dishpatch-api", "dishpatch-payment-provider", "dishpatch-kitchen-worker", "dishpatch-dispatch-worker"]})
+        "services": ["dishpatch-api", "dishpatch-payment-provider", "dishpatch-kitchen-worker", "dishpatch-dispatch-worker", "dishpatch-sales-report"]})
     truth = truth_of(name, scenario, planned, seed, run, fired)
     export.write_json(folder / "hidden/truth.json", truth)
     export.write_json(folder / "hidden/fault-file.json", fault_file(run))
 
     problems = export.check(folder, [one["sha256"][:12] for one in json.loads((folder / "hidden/fault-file.json").read_text())])
+    if any("report" in step for step in planned["steps"]) and not stack.report_ran_on:
+        problems.append("the report ended by itself: the incident was shorter than the truth says")
     problems += [f"{alert} did not fire" for alert in truth["causeAlertsMissing"]]
     if "injection" in truth and not any(line.get("externalMessage") for line in export.read_lines(folder / "logs.jsonl.gz")):
         problems.append("the log has no text of the provider")
@@ -146,7 +150,7 @@ def fault_file(run):
     faults, versions = {}, [(run["begin"], {})]
     for moment, step in run["steps"]:
         what, _, how = step.partition(":")
-        if what not in ("deploy", "release"):
+        if what not in ("deploy", "release", "report"):
             faults = {**faults, what: {"enabled": True, **json.loads(how or "{}")}}
             versions.append((moment, faults))
     versions.append((run["back"], {}))

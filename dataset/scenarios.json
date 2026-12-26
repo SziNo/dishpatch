@@ -690,6 +690,42 @@
       }
     ]
   },
+  "noisy-neighbour": {
+    "set": "dev",
+    "load": {
+      "factor": {
+        "from": 0.9,
+        "to": 1.3
+      }
+    },
+    "oldOrders": {
+      "from": 100000,
+      "to": 130000
+    },
+    "seconds": [
+      {
+        "from": 90,
+        "to": 150
+      },
+      {
+        "from": 220,
+        "to": 290
+      },
+      {
+        "from": 90,
+        "to": 120
+      }
+    ],
+    "steps": [
+      {
+        "report": {
+          "from": 28,
+          "to": 40
+        },
+        "cause": 0
+      }
+    ]
+  },
   "busy-but-healthy": {
     "set": "dev",
     "load": {

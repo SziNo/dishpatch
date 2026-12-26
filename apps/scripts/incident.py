@@ -11,6 +11,7 @@ A step is one of
   payment.latency:'{"delayMs": 3000}'     a fault with settings
   deploy:DISHPATCH_DB_HOST=postgers       a second API with this setting, as in a rolling update
   release:0.2.0                           the API of another release instead of the running one (scripts/build-release.sh)
+  report:16                               the accounting's sales report starts now, with so many readers (--old-orders gives it work)
   wait:20                                 seconds before the next step
 The steps run one after the other when the time DURING begins; at its end all of them are taken back.
 
@@ -33,6 +34,7 @@ import urllib.request
 APPS = pathlib.Path(__file__).resolve().parent.parent
 PORTS = {"api": 8081, "payment": 8082, "kitchen": 8083, "dispatch": 8084}
 NEW_VERSION = "dishpatch-new-version"
+REPORT = "dishpatch-sales-report"
 TIME = ("script", "time", frozenset())
 EVERY = 5  # seconds between two looks
 LINE = re.compile(r"^(\w+)(?:\{(.*?)\})? (\S+)")
@@ -200,6 +202,9 @@ class Stack:
             begin = time.time()
             if what == "release":
                 self.release(how)
+            elif what == "report":
+                self.run("run", "--detach", "--no-deps", "--name", REPORT, "--env", f"DISHPATCH_REPORT_READERS={how}",
+                         "--env", "DISHPATCH_REPORT_DAYS=180", "sales-report")
             elif what == "deploy":
                 self.run("run", "--detach", "--no-deps", "--name", NEW_VERSION, "--env", how, "api")
             else:
@@ -210,6 +215,12 @@ class Stack:
 
     def take_back(self):
         self.file.write_text("{}")
+        # Stopped and not killed: its last line goes to the log. The answer is empty when it had ended by itself, or never ran.
+        running = subprocess.run(["docker", "ps", "--quiet", "--filter", f"name=^{REPORT}$"], check=True, capture_output=True, text=True).stdout.strip()
+        self.report_ran_on = bool(running) or getattr(self, "report_ran_on", False)
+        if running:
+            subprocess.run(["docker", "stop", "--timeout", "10", REPORT], check=True, capture_output=True)
+        subprocess.run(["docker", "rm", "--force", REPORT], check=False, capture_output=True)
         subprocess.run(["docker", "rm", "--force", NEW_VERSION], check=False, capture_output=True)
         if self.env.get("DISHPATCH_API_TAG", "local") != "local":
             self.release("local")

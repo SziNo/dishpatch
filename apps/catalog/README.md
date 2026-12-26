@@ -18,6 +18,8 @@ For programs, and for whoever is on call.
 | `dishpatch-kitchen-worker`   | `messages-fresh`           | 99%             | a message is taken from the queue within five seconds    |
 | `dishpatch-dispatch-worker`  | `messages-fresh`           | 99%             | a message is taken from the queue within five seconds    |
 
+`dishpatch-sales-report` is a job (`kind`): a command of the API's image, without an SLO, metrics or alerts.
+
 **There are no burn rate alerts.** The incident catalog says which alerts belong to each incident, and more alerts would change that. The platform switches them on by removing `disable`.
 
 On Kubernetes, Sloth's operator reads the same content as a `PrometheusServiceLevel`: each document of `slos.yaml` without `version` is the `spec`.
