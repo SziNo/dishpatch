@@ -32,6 +32,7 @@ public static class MessagingTelemetry
 
     private static readonly ConcurrentDictionary<(string Queue, string State), long> s_depth = new();
     private static readonly ConcurrentDictionary<string, double> s_age = new();
+    private static readonly ConcurrentDictionary<string, int> s_paused = new();
     private static (long Count, double AgeSeconds)? s_outbox;
 
     static MessagingTelemetry()
@@ -45,6 +46,10 @@ public static class MessagingTelemetry
             () => s_age.Select(pair => new Measurement<double>(pair.Value, new KeyValuePair<string, object?>("queue", pair.Key))),
             unit: "s",
             description: "The age of the oldest waiting message at most, estimated from the last one received; 0 for an empty queue");
+        s_meter.CreateObservableGauge(
+            "dishpatch.queue.paused",
+            () => s_paused.Select(pair => new Measurement<int>(pair.Value, new KeyValuePair<string, object?>("queue", pair.Key))),
+            description: "1 while this copy takes no messages because it is not ready");
         s_meter.CreateObservableGauge(
             "dishpatch.outbox.messages",
             () => s_outbox is { } outbox ? [new Measurement<long>(outbox.Count)] : Array.Empty<Measurement<long>>(),
@@ -79,6 +84,8 @@ public static class MessagingTelemetry
 
         return activity.Start();
     }
+
+    internal static void SetPaused(string queue, bool paused) => s_paused[queue] = paused ? 1 : 0;
 
     /// <summary>Null values take the queue out of the metrics: an old number would look like a fact.</summary>
     internal static void SetDepth(string queue, long? visible, long? inFlight, double? oldestAgeSeconds)

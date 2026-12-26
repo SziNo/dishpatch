@@ -54,6 +54,42 @@ public sealed class DispatchTests(DemoDatabase demo) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_worker_that_is_not_ready_leaves_the_messages_to_others()
+    {
+        using var faults = new FaultFolder();
+        await using var database = new TestProxy(new Uri($"http://{demo.Database.Host}:{demo.Database.Port}"));
+        var worker = await Serve(speed: 100, faults, database.Port);
+        await Eventually.True(async () => await Ready(worker));
+
+        await database.Cut();
+        await Eventually.True(() => worker.Output.Contains("no messages are taken", StringComparison.Ordinal));
+        await Task.Delay(TimeSpan.FromSeconds(6), TestContext.Current.CancellationToken); // a receive that was already running ends
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        await _queues.Send("dispatch", "order.ready", new { orderId = first });
+        await Task.Delay(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+        Assert.Equal(1, await _queues.Depth("dispatch"));
+        Assert.Equal(1, await worker.Metric("dishpatch_queue_paused", "queue=\"dispatch\""));
+        Assert.DoesNotContain("attempt 1", worker.Output, StringComparison.Ordinal);
+
+        database.Mend();
+        await _queues.Receive("status", body => body.GetProperty("orderId").GetGuid() == first, 3);
+        Assert.Equal(0, await worker.Metric("dishpatch_queue_paused", "queue=\"dispatch\""));
+
+        // The fault brings the old mistake back: the message is taken, and lost for a time.
+        await faults.Switch(worker, "consumer.ignores-readiness", """, "service": "dishpatch-dispatch-worker" """);
+        await database.Cut();
+        await _queues.Send("dispatch", "order.ready", new { orderId = second });
+        await Eventually.True(() => worker.Output.Contains("attempt 1", StringComparison.Ordinal));
+        Assert.False(await Ready(worker));
+
+        static async Task<bool> Ready(ServiceProcess worker)
+        {
+            using var answer = await worker.Management.GetAsync("/readyz", TestContext.Current.CancellationToken);
+            return answer.IsSuccessStatusCode;
+        }
+    }
+
+    [Fact]
     public async Task Every_courier_gets_an_order_before_one_gets_two()
     {
         await Serve(speed: 1);
@@ -70,7 +106,7 @@ public sealed class DispatchTests(DemoDatabase demo) : IAsyncLifetime
 
     private Task<List<string>> Sql(string sql) => demo.Database.Query("dishpatch_dispatch", sql, TestContext.Current.CancellationToken);
 
-    private async Task<ServiceProcess> Serve(int speed, FaultFolder? faults = null)
+    private async Task<ServiceProcess> Serve(int speed, FaultFolder? faults = null, int? databasePort = null)
     {
         var settings = demo.Database.Settings("DISHPATCH_DB_PASSWORD", "dishpatch_dispatch");
         foreach (var (name, value) in _queues.Settings("dispatch", "status"))
@@ -81,6 +117,12 @@ public sealed class DispatchTests(DemoDatabase demo) : IAsyncLifetime
         foreach (var (name, value) in faults?.Settings ?? [])
         {
             settings[name] = value;
+        }
+
+        if (databasePort is not null)
+        {
+            settings["DISHPATCH_DB_HOST"] = "127.0.0.1";
+            settings["DISHPATCH_DB_PORT"] = $"{databasePort}";
         }
 
         settings["DISHPATCH_SIMULATION_SPEED"] = $"{speed}";

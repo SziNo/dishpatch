@@ -27,11 +27,12 @@ public sealed record ReceivedMessage(string Type, string Body)
 /// <summary>
 /// Takes messages, ten at a time at most. A message is deleted only after it was handled; after a
 /// failure it comes back later, and after too many failures SQS moves it to the dead-letter queue.
+/// It takes nothing while this copy is not ready (<see cref="ReadinessGate"/>).
 /// On SIGTERM the running receive is not cut off: SQS could just be giving a message to it, and nobody
 /// would see that message for 30 seconds. It ends by itself, and what it brings is handled.
 /// </summary>
 internal sealed partial class QueueConsumer(
-    IAmazonSQS sqs, QueueSettings settings, QueueWatcher watcher, IServiceScopeFactory scopes, TimeProvider time, ILogger<QueueConsumer> logger)
+    IAmazonSQS sqs, QueueSettings settings, QueueWatcher watcher, ReadinessGate gate, IServiceScopeFactory scopes, TimeProvider time, ILogger<QueueConsumer> logger)
     : BackgroundService
 {
     private const int Receivers = 2;
@@ -54,6 +55,12 @@ internal sealed partial class QueueConsumer(
         {
             try
             {
+                if (!await gate.IsOpen())
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(1), stopping);
+                    continue;
+                }
+
                 var response = await sqs.ReceiveMessageAsync(
                     new ReceiveMessageRequest(_queue.Url)
                     {

@@ -39,7 +39,7 @@ internal static class FaultFile
             }
 
             // Checked also while it is off, so the later commit that switches it on is only one word.
-            var fault = Check(name, line ?? new Line(), entry.Defaults);
+            var fault = Check(name, line ?? new Line(), entry);
             if (line?.Enabled == true && (fault.Service ?? entry.Service) == service)
             {
                 active[name] = fault;
@@ -49,8 +49,9 @@ internal static class FaultFile
         return active;
     }
 
-    private static Fault Check(string name, Line line, Fault defaults)
+    private static Fault Check(string name, Line line, FaultCatalog.Entry entry)
     {
+        var defaults = entry.Defaults;
         Takes("share", line.Share is null || defaults.Share is not null);
         Takes("delayMs", line.DelayMs is null || defaults.DelayMs is not null);
         Takes("perMinute", line.PerMinute is null || defaults.PerMinute is not null);
@@ -60,7 +61,7 @@ internal static class FaultFile
         // A message is hidden for 30 seconds: a longer wait would be another failure than the one asked for.
         Require(line.DelayMs is null or (>= 1 and <= 25_000), "delayMs must be from 1 to 25000");
         Require(line.PerMinute is null or (>= 1 and <= 6000), "perMinute must be from 1 to 6000");
-        Require(line.Service is null || FaultCatalog.Services.Contains(line.Service), "there is no such service");
+        Require(line.Service is null || entry.Services!.Contains(line.Service), "that service cannot have it");
         Require(!line.Enabled || defaults.DishId is null || line.DishId is not null, "dishId is missing");
         return new Fault
         {

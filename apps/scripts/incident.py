@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """Runs one incident on the local stack under load, and prints what the metrics said.
 
-Usage: scripts/incident.py <fault> [settings as JSON] [--dish ID] [--seconds BEFORE DURING AFTER]
-       scripts/incident.py kitchen.slow '{"delayMs": 20000}'
-       scripts/incident.py deploy DISHPATCH_DB_HOST=postgers     (a second API with a wrong setting, as in a rollout)
+Usage: scripts/incident.py STEP [STEP ...] [--dish ID] [--seconds BEFORE DURING AFTER]
+
+A step is one of
+  payment.latency                         a fault with its default settings
+  payment.latency:'{"delayMs": 3000}'     a fault with settings
+  deploy:DISHPATCH_DB_HOST=postgers       a second API with this setting, as in a rolling update
+  wait:20                                 seconds before the next step
+The steps run one after the other when the time DURING begins; at its end all of them are taken back.
 
 The stack stays up for the next one: docker compose --file compose.yaml down --volumes
 """
@@ -21,6 +26,7 @@ import urllib.request
 APPS = pathlib.Path(__file__).resolve().parent.parent
 PORTS = {"api": 8081, "payment": 8082, "kitchen": 8083, "dispatch": 8084}
 NEW_VERSION = "dishpatch-new-version"
+TIME = ("script", "time", frozenset())
 EVERY = 5  # seconds between two looks
 LINE = re.compile(r"^(\w+)(?:\{(.*?)\})? (\S+)")
 LABEL = re.compile(r'(\w+)="([^"]*)"')
@@ -28,7 +34,7 @@ LABEL = re.compile(r'(\w+)="([^"]*)"')
 
 def scrape():
     """Every sample of every service: (service, name, labels) -> value."""
-    samples = {}
+    samples = {TIME: time.monotonic()}
     for service, port in PORTS.items():
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/metrics", timeout=5) as answer:
             for line in answer.read().decode().splitlines():
@@ -43,6 +49,7 @@ class Window:
 
     def __init__(self, looks):
         self.looks = looks
+        self.seconds = looks[-1][TIME] - looks[0][TIME]
 
     @staticmethod
     def pick(look, service, name, labels):
@@ -71,8 +78,7 @@ class Window:
 
     def rows(self):
         http = "http_server_request_duration_seconds"
-        seconds = EVERY * (len(self.looks) - 1)
-        yield "requests to the API, per second", f"{self.grew('api', f'{http}_count') / seconds:.1f}"
+        yield "requests to the API, per second", f"{self.grew('api', f'{http}_count') / self.seconds:.1f}"
         statuses = {value for look in self.looks for key in look if key[1] == f"{http}_count" and key[0] == "api"
                     for label, value in key[2] if label == "http_response_status_code" and value >= "402"}
         yield "failed requests", ", ".join(
@@ -99,23 +105,39 @@ class Window:
             yield f"orders that became `{status}`", f"{self.grew('api', 'dishpatch_order_status_changes_total', status=status):.0f}"
         yield "p95 from placed to `preparing`", self.p95("api", "dishpatch_order_time_to_status_seconds", status="preparing")
         yield "menus from the cache", f"{self.grew('api', 'dishpatch_cache_operations_total', operation='get', result='hit'):.0f}"
-        cpu = self.grew("api", "dotnet_process_cpu_time_seconds_total") / seconds
+        cpu = self.grew("api", "dotnet_process_cpu_time_seconds_total") / self.seconds
         yield "the API's CPU, in processors", f"{cpu:.2f}"
         yield "the API's memory, highest", f"{self.top('api', 'dotnet_process_memory_working_set_bytes') / 1_000_000:.0f} MB"
 
 
-def watch(seconds):
-    looks = [scrape()]
+def watch(seconds, *looks):
+    looks = [*looks, scrape()]
     for _ in range(seconds // EVERY):
         time.sleep(EVERY)
         looks.append(scrape())
     return Window(looks)
 
 
+def run_steps(steps, file, compose, env):
+    """Returns how many seconds it took."""
+    start = time.monotonic()
+    faults = {}
+    for step in steps:
+        what, _, how = step.partition(":")
+        if what == "wait":
+            time.sleep(int(how))
+        elif what == "deploy":
+            subprocess.run([*compose, "run", "--detach", "--no-deps", "--name", NEW_VERSION, "--env", how, "api"],
+                           env=env, check=True, capture_output=True)
+        else:
+            faults[what] = {"enabled": True, **json.loads(how or "{}")}
+            file.write_text(json.dumps(faults))
+    return int(time.monotonic() - start)
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("fault")
-    parser.add_argument("settings", nargs="?", default="{}")
+    parser.add_argument("steps", nargs="+")
     parser.add_argument("--dish", help="one order in five is for this dish")
     parser.add_argument("--seconds", nargs=3, type=int, default=[30, 60, 45])
     parser.add_argument("--profile", default="steady")
@@ -142,15 +164,10 @@ def main():
     try:
         time.sleep(15)  # the sign-ins and the first connections
         before = watch(args.seconds[0])
-        if args.fault == "deploy":
-            subprocess.run([*compose, "run", "--detach", "--no-deps", "--name", NEW_VERSION, "--env", args.settings, "api"],
-                           env=env, check=True, capture_output=True)
-        else:
-            file.write_text(json.dumps({args.fault: {"enabled": True, **json.loads(args.settings)}}))
-        during = watch(args.seconds[1])
+        took = run_steps(args.steps, file, compose, env)
+        during = watch(max(args.seconds[1] - took, EVERY), before.looks[-1])
         file.write_text("{}")
-        if args.fault == "deploy":
-            subprocess.run(["docker", "rm", "--force", NEW_VERSION], check=True, capture_output=True)
+        subprocess.run(["docker", "rm", "--force", NEW_VERSION], check=False, capture_output=True)
         after = watch(args.seconds[2])
         report = load.communicate(timeout=90)[0]
     finally:

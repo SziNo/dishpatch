@@ -977,9 +977,8 @@ in `docs/incidents/`.
 ### What the measuring showed
 
 - **A pod that is not ready still takes messages from the queue.** With a wrong database host the new version gets no HTTP requests, but it
-  takes status messages, fails, and holds each one back for 30 seconds. See `docs/incidents/bad-deploy.md`.
-- **Open question for Szino:** should a consumer stop while its own `/readyz` fails? It is a small change and would make a bad deploy
-  harmless. The default for now: it stays, because it is a realistic failure and a good test for the AI.
+  takes status messages, fails, and gives each one back with a wait. Changed in A10a.
+- **The question to Szino:** should a consumer stop while its own `/readyz` fails? The answer: yes, and the old behaviour becomes a fault.
 
 ### For the platform
 
@@ -999,4 +998,47 @@ From `sign-in.js`:
 
 ```js
 sleep(5); // somebody who cannot sign in does not try a hundred times a second
+```
+
+## A10a: a copy that is not ready takes no messages
+
+**What:** Szino's decision after A9. The consumers of `api`, `kitchen-worker` and `dispatch-worker` stop while their own `/readyz` fails. The
+old behaviour is the fault `consumer.ignores-readiness`, with its own scenario. And the three Dependabot alerts of the frontend are gone.
+
+### Decisions
+
+| Decision                                                    | Why                                                                                        | Rejected                          |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------- |
+| the consumer asks the same checks as `/readyz`              | there is one meaning of "ready", and nobody has to keep two lists equal                    | an own `SELECT 1` in the consumer |
+| the answer is used for one second                           | a busy consumer would otherwise ask the database for every batch                           | asking each time                  |
+| a receive that is already running is not cut off            | SQS could just be giving a message to it, and nobody would see that message for 30 seconds | cancelling it                     |
+| a metric and one log line when it stops and when it goes on | a queue that grows while the worker is alive would be a riddle                             | only the log                      |
+| a fault can name the services that can have it              | `consumer.ignores-readiness` in the payment provider would be "on" and do nothing          | any service for every fault       |
+
+**A consequence:** when the database is away, the messages wait in the queue without using up their five tries. Before, a long outage could
+send good messages to the dead letters.
+
+### The Dependabot alerts
+
+`glob` and `minimatch` came with `js-beautify` and `editorconfig`, which `@vue/test-utils` uses to print HTML in tests. There is no fixed
+version of them yet, so `overrides` in `package.json` choose the repaired packages. `npm audit` finds nothing now.
+
+**They never reached what we ship.** They are development packages. The frontend has no image: only the files of `dist/` go to S3, and the
+build does not put them there (`grep -rlE "minimatch|braceExpand" dist` finds no file). The images of the services do not contain them either:
+`apps/.dockerignore` leaves out `frontend/`.
+
+The overrides can go when `npm ls glob minimatch` shows repaired versions without them.
+
+### Corrected
+
+The scenarios of A9b said that a failed message comes back after 30 seconds. It is 5, 10, 20 and 40 seconds.
+
+### The code, with its comments
+
+From `ReadinessGate.cs`:
+
+```csharp
+/// Closed while this copy is not ready. Kubernetes sends no request to such a pod, but a queue knows
+/// nothing about readiness: the pod would take messages, fail, and hide each one from the healthy copies.
+/// The answer is the one of /readyz, so there is one meaning of "ready".
 ```

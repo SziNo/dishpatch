@@ -145,3 +145,10 @@ wrong.
 - **Went wrong:** the CI was red once, for two reasons. The load left a dish in the cart that the next step of the check used, and the limit
   of the thread test was a guess that did not hold with four processors. The limit is measured now.
 - **Not tested here:** the sign-in of the load generator at the real Cognito; the profiles `rush` and `spike` in full length.
+
+## A10a: a copy that is not ready takes no messages
+
+- **Decided by Szino:** the right behaviour is the default, and the old one is a fault.
+- **Done alone:** how the consumer learns that it is not ready, the metric, the overrides for the test tools.
+- **Corrected by itself:** the wait between two tries was wrong in two scenarios of A9b.
+- **Checked with mistakes on purpose:** a gate that never closes is caught by a test of the courier's worker and by one of the API.

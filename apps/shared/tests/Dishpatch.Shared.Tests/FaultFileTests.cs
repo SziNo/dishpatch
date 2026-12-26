@@ -34,7 +34,8 @@ public sealed class FaultFileTests
     [InlineData("""{ "payment.latency": { "enabled": true, "share": 50 } }""", "share")]
     [InlineData("""{ "payment.latency": { "enabled": true, "delayMs": 0 } }""", "delayMs")]
     [InlineData("""{ "payment.down": { "enabled": true, "share": 0.5 } }""", "no setting share")]
-    [InlineData("""{ "memory.leak": { "enabled": true, "service": "dishpatch" } }""", "no such service")]
+    [InlineData("""{ "memory.leak": { "enabled": true, "service": "dishpatch" } }""", "that service")]
+    [InlineData("""{ "consumer.ignores-readiness": { "enabled": true, "service": "dishpatch-payment-provider" } }""", "that service")]
     [InlineData("""{ "kitchen.poison": { "enabled": true } }""", "dishId")]
     [InlineData("""{ "db.pool-leak": { "enabled": false, "perMinute": -1 } }""", "perMinute")] // also while it is off
     public void A_wrong_file_is_refused_with_the_reason(string file, string reason)
