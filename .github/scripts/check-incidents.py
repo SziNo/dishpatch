@@ -41,6 +41,10 @@ def main() -> int:
     problems += [f"{name}: not in both of truth.json and dataset/scenarios.json" for name in runs.keys() ^ truth.keys()]
     problems += [f"{name}: the steps of dataset/scenarios.json do not name each cause of truth.json once" for name, run in runs.items()
                  if name in truth and sorted(step["cause"] for step in run["steps"] if "cause" in step) != list(range(len(truth[name]["causes"])))]
+    words = json.loads((ROOT / "dataset/diagnosis.schema.json").read_text())["properties"]["causes"]["items"]["properties"]
+    problems += [f"{name}: a cause with a service, category or action that no diagnosis can name" for name, scenario in truth.items() for cause in scenario["causes"]
+                 if cause["service"] not in words["service"]["enum"] or cause["category"] not in words["category"]["enum"]
+                 or not cause["actions"] or not set(cause["actions"]) <= set(words["action"]["enum"])]
     held = [name for name, run in runs.items() if run["set"] == "holdout"]
     if {run["set"] for run in runs.values()} != {"dev", "holdout"} or not 0.2 <= len(held) / len(runs) <= 0.33:
         problems.append(f"{len(held)} of {len(runs)} scenarios are in the holdout set, and it should be a quarter")

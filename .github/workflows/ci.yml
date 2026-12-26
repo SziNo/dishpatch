@@ -150,6 +150,8 @@ jobs:
         run: python3 -I .github/scripts/check-apps-self-contained.py
       - name: The incident catalog, the alert rules and the runbooks fit together
         run: python3 -I .github/scripts/check-incidents.py
+      - name: The scorer of the diagnoses
+        run: python3 dataset/test_score.py
       - name: actionlint
         run: >-
           docker run --rm -v "$PWD:/repo:ro" -w /repo

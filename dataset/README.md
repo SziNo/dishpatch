@@ -65,3 +65,32 @@ out/seed-1/dev/incident-04/
 - **Two sets**, also in `scenarios.json`: `dev` to work with, and `holdout`, about a quarter, only for the final measurement. **Do not tune a prompt, a rule or a threshold on
   `holdout`, and do not read its results while you still change something.** A set is a property of the scenario, not of the run: otherwise a
   scenario from `holdout` would be known from `dev`.
+
+## A diagnosis, and its score
+
+The program under test reads the visible files and writes one JSON file for each incident, in the format of [diagnosis.schema.json](diagnosis.schema.json).
+
+```bash
+dataset/naive.py dataset/out/seed-1 answers      # a diagnosis without any thought, to compare with
+dataset/score.py dataset/out/seed-1 answers
+```
+
+An incident gives 100 points at most:
+
+| Part        | Points                        | Right means                                                                               |
+| ----------- | ----------------------------- | ----------------------------------------------------------------------------------------- |
+| the causes  | 70, shared by all true causes | 40% the service, and only then: 30% the category, 20% the first step, 10% the time window |
+| the alerts  | 20                            | the role of each one; the average over the causes and over the symptoms                   |
+| the changes | 10, when there was a deploy   | for each deploy: is it the cause or not. Without a deploy the other parts count for 100   |
+
+What is taken away grows with the confidence:
+
+- a cause that is not there: 25 points; the right service with a wrong category: 10 points, but nothing for `unknown`
+- "no incident" while there is one, or the other way round: the incident gives -50 instead of its points
+
+So **"I do not know" is better than a confident mistake**, and a result below 0 is worse than no answer. In the control, "no incident" gives 100. No answer, or one with a wrong form, gives 0
+and is counted.
+
+- The category and the first step come from closed lists. The free text `explanation` is for people, and is not scored: a program cannot judge it.
+- `cause` is the alert nearest to the real cause. A diagnosis with "all are symptoms" gets only half of these points.
+- **The two sets are reported apart, and the holdout set only as an average.**

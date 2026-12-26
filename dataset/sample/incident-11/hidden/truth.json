@@ -26,6 +26,8 @@
     {
       "service": "dishpatch-payment-provider",
       "what": "each answer takes 8 seconds longer",
+      "category": "slow_responses",
+      "actions": ["contact_provider"],
       "startedAt": "2026-12-26T15:13:59.926Z",
       "endedAt": "2026-12-26T15:17:31.170Z"
     }

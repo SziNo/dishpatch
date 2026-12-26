@@ -195,3 +195,9 @@ wrong.
 - **Decided by Szino:** the hidden hash, the dataset stays local, the seed and the ranges, the `dev` and `holdout` sets.
 - **Done alone:** the format, which scenarios are in `holdout`, the sizes of the trace sample.
 - **Went wrong:** the first export stopped at a limit of Loki. The second one found the name of the fault switch in the stack traces.
+
+## B3: the format of a diagnosis, and the scorer
+
+- **Decided by Szino:** closed lists, partial points, the penalty, both causes of a double fault, the naive diagnosis.
+- **Done alone:** the weights. They are a judgment, and stand at the top of `score.py`.
+- **Unsure:** whether 25 points for a confident wrong cause are enough. The whole dataset will show it.

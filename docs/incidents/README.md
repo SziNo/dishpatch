@@ -25,7 +25,7 @@ read this folder while it is tested.
 **57 alerts belong to 14 incidents.** This is what the platform's noise reduction can be measured with: many alerts have to become one incident with
 its cause, or two in `two-faults`, or none in `busy-but-healthy`.
 
-- `truth.json` has the same for a program: for each scenario the causes, and for each alert its service, the number of alerts, when it first fired, and
+- `truth.json` has the same for a program: for each scenario the causes with their category and the good first steps, and for each alert its service, the number of alerts, when it first fired, and
   whether it is a **cause** (the alert nearest to the real cause) or a **symptom**.
 - The same alert can be a cause in one scenario and a symptom in another. `DeliveriesFallingBehind` is the cause in `lost-couriers`, a symptom in
   `payment-down`, and the second cause in `two-faults`. A fixed list "this alert is always a symptom" does not work.
