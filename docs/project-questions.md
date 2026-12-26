@@ -812,3 +812,36 @@ The pull request is red: the rule asks for a metric that the running service doe
 never fire again.
 
 </details>
+
+# Part B
+
+## B1: a dependency that is away does not cost messages
+
+1. Why is it not enough to hide a message for longer after each failure?
+
+<details>
+<summary>Answer</summary>
+
+SQS counts how often it gives a message out, not how long the waits were. After the fifth time it becomes a dead letter, only later. The consumer has to keep the message and try it itself.
+
+**The trap:** "exponential backoff" sounds like the solution. It only moves the end.
+
+</details>
+
+2. The database is away for ten minutes. How many of the five tries does a message lose?
+
+<details>
+<summary>Answer</summary>
+
+One for each time it was taken. After three minutes it goes back to SQS. Then the readiness check fails too, so nobody takes it again until the database is back.
+
+</details>
+
+3. A message fails with a refused password. Is that the message's fault?
+
+<details>
+<summary>Answer</summary>
+
+No: every message would fail in the same way. So it is kept, like after a broken connection. After a change of the password the service needs the new one, and the messages are still there.
+
+</details>

@@ -24,33 +24,31 @@
 | `QueueReaderPaused`       | `dishpatch-api`             | 1        | `status`            | 85 s        | symptom          |
 | `DatabasePoolExhausted`   | `dishpatch-api`             | 1        |                     | 105 s       | **cause**        |
 | `QueueBacklog`            | `dishpatch-api`             | 1        | `status`            | 115 s       | symptom          |
-| `ApiErrorRateHigh`        | `dishpatch-api`             | 1        | `/api/restaurants/` | 120 s       | symptom          |
-| `ApiLatencyHigh`          | `dishpatch-api`             | 1        | `/api/restaurants/` | 120 s       | symptom          |
+| `ApiErrorRateHigh`        | `dishpatch-api`             | 1        | `/api/restaurants/` | 115 s       | symptom          |
+| `ApiLatencyHigh`          | `dishpatch-api`             | 1        | `/api/restaurants/` | 115 s       | symptom          |
+| `LiveConnectionsUnstable` | `dishpatch-api`             | 1        |                     | 125 s       | symptom          |
 | `QueueMessagesOld`        | `dishpatch-api`             | 1        | `status`            | 130 s       | symptom          |
-| `LiveConnectionsUnstable` | `dishpatch-api`             | 1        |                     | 130 s       | symptom          |
-| `DeliveriesFallingBehind` | `dishpatch-dispatch-worker` | 1        |                     | 170 s       | symptom          |
+| `DeliveriesFallingBehind` | `dishpatch-dispatch-worker` | 1        |                     | 165 s       | symptom          |
 
 ## Measured
 
-|                                                    | before                    | during       | after                     |
-| -------------------------------------------------- | ------------------------- | ------------ | ------------------------- |
-| requests to the API, per second                    | 20.0                      | 8.3          | 19.3                      |
-| failed requests                                    | 402: 2                    | 500: 868     | 402: 1, 500: 42           |
-| p95 of `GET /api/restaurants/`                     | <= 0.01 s                 | <= 7.5 s     | <= 7.5 s                  |
-| p95 of `GET /api/restaurants/{id:guid}/menu`       | <= 0.005 s                | <= 0.005 s   | <= 0.005 s                |
-| p95 of `POST /api/orders/`                         | <= 0.5 s                  | <= 0.25 s    | <= 0.5 s                  |
-| payment calls                                      | approved: 96, declined: 2 | approved: 61 | approved: 89, declined: 1 |
-| database connections in use, highest               | 0 of 20                   | 20 of 20     | 20 of 20                  |
-| messages in `dispatch` / its dead letters, highest | 0 / 0                     | 0 / 0        | 1 / 0                     |
-| messages in `status` / its dead letters, highest   | 1 / 0                     | 39 / 0       | 39 / 0                    |
-| p95 of a status message's wait in the queue        | <= 0.05 s                 | <= 0.05 s    | <= 300 s                  |
-| orders that became `paid`                          | 48                        | 32           | 45                        |
-| orders that became `preparing`                     | 48                        | 29           | 44                        |
-| orders that became `delivered`                     | 44                        | 31           | 44                        |
-| p95 from placed to `preparing`                     | <= 2.5 s                  | <= 2.5 s     | <= 10 s                   |
-| menus from the cache                               | 644                       | 435          | 596                       |
-| the API's CPU, in processors                       | 0.16                      | 0.09         | 0.12                      |
-| the API's memory, highest                          | 305 MB                    | 359 MB       | 342 MB                    |
+|                                                  | before                    | during       | after                     |
+| ------------------------------------------------ | ------------------------- | ------------ | ------------------------- |
+| requests to the API, per second                  | 19.7                      | 8.4          | 20.4                      |
+| failed requests                                  | 402: 2                    | 500: 864     | 402: 1, 500: 9            |
+| p95 of `GET /api/restaurants/`                   | <= 0.005 s                | <= 7.5 s     | <= 5 s                    |
+| p95 of `GET /api/restaurants/{id:guid}/menu`     | <= 0.005 s                | <= 0.005 s   | <= 0.005 s                |
+| p95 of `POST /api/orders/`                       | <= 0.25 s                 | <= 0.5 s     | <= 0.25 s                 |
+| payment calls                                    | approved: 92, declined: 2 | approved: 64 | approved: 95, declined: 1 |
+| database connections in use, highest             | 1 of 20                   | 20 of 20     | 20 of 20                  |
+| messages in `status` / its dead letters, highest | 0 / 0                     | 50 / 0       | 85 / 0                    |
+| p95 of a status message's wait in the queue      | <= 0.05 s                 | <= 0.05 s    | <= 300 s                  |
+| orders that became `paid`                        | 45                        | 34           | 46                        |
+| orders that became `preparing`                   | 44                        | 32           | 49                        |
+| orders that became `delivered`                   | 45                        | 31           | 46                        |
+| menus from the cache                             | 639                       | 443          | 656                       |
+| the API's CPU, in processors                     | 0.15                      | 0.07         | 0.10                      |
+| the API's memory, highest                        | 310 MB                    | 358 MB       | 338 MB                    |
 
 With one local API there is nobody else to take the traffic. On the platform the pods are not ready one after the other, and the last ones get all of it.
 
@@ -64,7 +62,7 @@ With one local API there is nobody else to take the traffic. On the platform the
 
 ## Diagnosis
 
-**A good one says:** all 20 connections of the API are in use while it handles **fewer** requests than before, and the number only ever grew: a leak. The queue, the deliveries and the live connections are consequences.
+**A good one says:** **it names the cause, not the loudest symptom.** All 20 connections of the API are in use while it handles **fewer** requests than before, and the number only ever grew: a leak. The queue, the deliveries and the live connections are consequences.
 
 **A tempting wrong one says:**
 

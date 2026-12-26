@@ -40,7 +40,8 @@ public sealed record QueueInfo(string Name, string Url, string? DeadLetterUrl)
 /// <param name="Sends">The ones it writes to.</param>
 /// <param name="Watches">The ones whose depth it measures.</param>
 /// <param name="RetrySeconds">The wait after the first failure of a message; it doubles after each one.</param>
-public sealed record QueueSettings(QueueInfo Consumes, IReadOnlyList<QueueInfo> Sends, IReadOnlyList<QueueInfo> Watches, int RetrySeconds)
+/// <param name="HoldSeconds">How long a message is kept and tried again when a dependency is away.</param>
+public sealed record QueueSettings(QueueInfo Consumes, IReadOnlyList<QueueInfo> Sends, IReadOnlyList<QueueInfo> Watches, int RetrySeconds, int HoldSeconds)
 {
     /// <param name="watches">Besides the one it reads.</param>
     public static QueueSettings Read(SettingsReader reader, string consumes, string[] sends, params string[] watches)
@@ -50,7 +51,8 @@ public sealed record QueueSettings(QueueInfo Consumes, IReadOnlyList<QueueInfo> 
             queues[consumes],
             [.. sends.Select(name => queues[name])],
             [.. watches.Append(consumes).Select(name => queues[name])],
-            reader.WholeNumber("DISHPATCH_QUEUE_RETRY_SECONDS", 5, 0, 300));
+            reader.WholeNumber("DISHPATCH_QUEUE_RETRY_SECONDS", 5, 0, 300),
+            reader.WholeNumber("DISHPATCH_QUEUE_HOLD_SECONDS", 180, 0, 3600));
     }
 
     /// <summary>

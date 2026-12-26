@@ -84,6 +84,8 @@ This replaces the "wait for my OK before every phase" and "stop after every phas
   `package-lock.json` for npm.
 - **Never log free text a user typed** (an order note, a review): an AI reads these logs later, and such text could
   carry instructions to it. Log ids, statuses and numbers.
+- **The only exception:** the payment provider's error message, in the field `externalMessage` of its own, cut to a fixed length, without line breaks and
+  control characters. The field's name says that this text cannot be trusted. No other text of a client or of another service.
 
 ## The platform contract (from the first commit)
 
@@ -115,3 +117,18 @@ This replaces the "wait for my OK before every phase" and "stop after every phas
   run twice in a row, with a password change. The test also runs in CI (from A2).
 - Application code records metrics only through .NET's `Meter` API, so the exporter can be replaced.
 - Test metrics, security, trace propagation and faults through the real application host, not by calling a class.
+
+## Part B: made for testing the AIOps platform
+
+Dishpatch is the platform's only target for a good while. Part B comes after the brief's phases; the brief is not changed. The plan and the decisions:
+`docs/project-notes.md`, "Part B".
+
+- **Order:** B1 the consumer pauses on transient failures; B2 change events and the offline dataset; B3 the diagnosis format and the scorer; B4 a day's
+  traffic and slow faults; B5 the service catalog and SLOs (Sloth); B6 prompt injection; B7 a bad release; B8 a noisy neighbour; B9 scenarios
+  only for the platform. **The closing run of the whole dataset happens in any case**, also when B7 to B9 do not.
+- **What gives the answer away goes to `hidden/`** in the dataset: the truth, `dishpatch_faults_active`, the fault log lines, the fault file's hash, the seed. An export
+  with such a sign in its visible part is an error.
+- **Against overfitting:** each run varies the scenario inside a range, from a fixed seed. About a quarter of the scenarios are `holdout`: nobody tunes the AI on them.
+  The split is in one file, and the scorer reports both sets apart.
+- The whole dataset stays on the developer's machine. The repository has the format's description and a small sample.
+- **Only a message that cannot be handled may become a dead letter.** A dependency that is away pauses the consumer.

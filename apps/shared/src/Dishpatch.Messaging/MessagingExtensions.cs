@@ -29,6 +29,7 @@ public static class MessagingExtensions
         services.AddSingleton<IQueueDepths>(provider => provider.GetRequiredService<QueueWatcher>());
         services.AddHostedService(provider => provider.GetRequiredService<QueueWatcher>());
         services.AddHostedService<OutboxRelay>();
+        services.AddSingleton<DependencyPause>();
         services.AddSingleton<ReadinessGate>();
         services.AddHostedService<QueueConsumer>();
         if (readyNeedsQueue)

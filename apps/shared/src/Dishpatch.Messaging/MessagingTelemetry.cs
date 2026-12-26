@@ -19,7 +19,7 @@ public static class MessagingTelemetry
         "dishpatch.messages.published", description: "Messages sent to a queue, by queue and type");
 
     internal static readonly Counter<long> Processed = s_meter.CreateCounter<long>(
-        "dishpatch.messages.processed", description: "Messages taken from a queue, by queue, type and result (ok, error)");
+        "dishpatch.messages.processed", description: "Messages taken from a queue, by queue, type and result (ok, postponed, error)");
 
     internal static readonly Histogram<double> Duration = s_meter.CreateHistogram<double>(
         "dishpatch.message.duration",
@@ -49,7 +49,7 @@ public static class MessagingTelemetry
         s_meter.CreateObservableGauge(
             "dishpatch.queue.paused",
             () => s_paused.Select(pair => new Measurement<int>(pair.Value, new KeyValuePair<string, object?>("queue", pair.Key))),
-            description: "1 while this copy takes no messages because it is not ready");
+            description: "1 while this copy takes no messages, because it is not ready or a dependency does not answer");
         s_meter.CreateObservableGauge(
             "dishpatch.outbox.messages",
             () => s_outbox is { } outbox ? [new Measurement<long>(outbox.Count)] : Array.Empty<Measurement<long>>(),

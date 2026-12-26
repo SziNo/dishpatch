@@ -181,3 +181,11 @@ wrong.
 ## After A11
 
 - **Decided by Szino:** the browser tests on a developer's machine run with `--disable-gpu`. The CI is as before.
+
+# Part B
+
+## B1: a dependency that is away does not cost messages
+
+- **Decided by Szino:** the pause as the default, the upper limit, the old behaviour as a fault.
+- **Done alone:** which failures count as transient, one try at a time, the new result `postponed`.
+- **Unsure:** a single message that always times out holds up its queue for some minutes. Written down as a limit.

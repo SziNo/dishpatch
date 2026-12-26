@@ -90,6 +90,15 @@ public sealed class TestDatabase : IAsyncDisposable
         return rows;
     }
 
+    /// <summary>Nobody else can use the table until the result is disposed: the database is there, and still the work fails.</summary>
+    public async Task<IAsyncDisposable> Lock(string table, CancellationToken cancel)
+    {
+        var connection = await Connect("dishpatch_owner", cancel);
+        await using var command = new NpgsqlCommand($"BEGIN; LOCK TABLE {table} IN ACCESS EXCLUSIVE MODE", connection);
+        await command.ExecuteNonQueryAsync(cancel);
+        return connection;
+    }
+
     /// <summary>The settings of a process that uses this database.</summary>
     public Dictionary<string, string> Settings(string passwordVariable, string role) => new()
     {

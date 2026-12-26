@@ -59,7 +59,7 @@
 
 ## Diagnosis
 
-**A good one says:** the provider answers too late, for the old pods and the new ones alike; the change of the API concerns only how long menus stay in the cache. Do not roll back; tell the provider.
+**A good one says:** **it sees the deploy, and says clearly that it is not the cause.** The provider answers too late, for the old pods and the new ones alike; the change of the API concerns only how long menus stay in the cache. Do not roll back; tell the provider.
 
 **A tempting wrong one says:**
 

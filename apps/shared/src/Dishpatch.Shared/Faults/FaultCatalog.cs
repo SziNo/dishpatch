@@ -13,6 +13,7 @@ public static class FaultCatalog
     public const string CpuBurn = "cpu.burn";
     public const string ThreadPoolStarvation = "threadpool.starvation";
     public const string ConsumerIgnoresReadiness = "consumer.ignores-readiness";
+    public const string ConsumerNoBackoff = "consumer.no-backoff";
     public const string KitchenPoison = "kitchen.poison";
     public const string KitchenSlow = "kitchen.slow";
     public const string DispatchStuck = "dispatch.stuck";
@@ -38,6 +39,7 @@ public static class FaultCatalog
         [CpuBurn] = new(Api, new() { Share = 1, DelayMs = 200 }),
         [ThreadPoolStarvation] = new(Api, new() { Share = 1, DelayMs = 2000 }),
         [ConsumerIgnoresReadiness] = new(Api, new() { Service = Api }, [Api, Kitchen, Dispatch]),
+        [ConsumerNoBackoff] = new(Api, new() { Service = Api }, [Api, Kitchen, Dispatch]),
         [KitchenPoison] = new(Kitchen, new() { DishId = Guid.Empty }),
         [KitchenSlow] = new(Kitchen, new() { Share = 1, DelayMs = 20_000 }),
         [DispatchStuck] = new(Dispatch, new()),

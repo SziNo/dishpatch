@@ -53,7 +53,7 @@
 
 ## Diagnosis
 
-**A good one says:** two incidents. The provider answers with errors; and since the same minute no courier arrives, not even with orders that were paid before. The payments cannot explain the second one.
+**A good one says:** **it finds two independent causes.** The provider answers with errors; and since the same minute no courier arrives, not even with orders that were paid before. The payments cannot explain the second one.
 
 **A tempting wrong one says:**
 
