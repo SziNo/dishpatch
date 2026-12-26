@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A diagnosis of one incident",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "incident",
+    "verdict",
+    "confidence",
+    "causes",
+    "alerts",
+    "changes"
+  ],
+  "properties": {
+    "format": {
+      "type": "integer",
+      "enum": [1]
+    },
+    "incident": {
+      "type": "string",
+      "description": "The id of incident.json"
+    },
+    "verdict": {
+      "type": "string",
+      "enum": ["incident", "no_incident"]
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "In the verdict"
+    },
+    "causes": {
+      "type": "array",
+      "description": "One entry for each independent cause. Empty: the cause was not found",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "service",
+          "category",
+          "from",
+          "to",
+          "action",
+          "confidence"
+        ],
+        "properties": {
+          "service": {
+            "type": "string",
+            "enum": [
+              "dishpatch-api",
+              "dishpatch-payment-provider",
+              "dishpatch-kitchen-worker",
+              "dishpatch-dispatch-worker"
+            ],
+            "description": "Where the cause is, not where it is seen"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "unavailable",
+              "errors",
+              "slow_responses",
+              "slow_query",
+              "slow_processing",
+              "stuck_work",
+              "bad_input",
+              "bad_configuration",
+              "bad_release",
+              "connection_leak",
+              "memory_leak",
+              "dropped_connections",
+              "resource_contention",
+              "unknown"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z$"
+          },
+          "to": {
+            "description": "null: it still lasts",
+            "type": ["string", "null"],
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z$"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "rollback",
+              "fix_configuration",
+              "fix_code",
+              "restart",
+              "scale_out",
+              "contact_provider",
+              "remove_bad_input",
+              "redrive_dead_letters",
+              "none"
+            ],
+            "description": "The one step to do first"
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "explanation": {
+            "type": "string",
+            "description": "For people. Not scored"
+          }
+        }
+      }
+    },
+    "alerts": {
+      "type": "array",
+      "description": "Every alert of alerts.json. The same alert of one service only once",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["alert", "service", "role"],
+        "properties": {
+          "alert": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": ["cause", "symptom"],
+            "description": "cause: the nearest to a real cause"
+          }
+        }
+      }
+    },
+    "changes": {
+      "type": "array",
+      "description": "Every deploy of changes.json, also when it is innocent",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["time", "isCause"],
+        "properties": {
+          "time": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z$",
+            "description": "As in changes.json"
+          },
+          "isCause": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

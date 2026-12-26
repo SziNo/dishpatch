@@ -876,3 +876,34 @@ The prompt may have been improved until just these incidents came out right. Tha
 The live platform reads the same traces and logs, without the export. The export still looks for signs, because the next one may come from a place that nobody thought of.
 
 </details>
+
+## B3: the format of a diagnosis, and the scorer
+
+1. A program always answers "all alerts are symptoms". Most alerts are symptoms. How many of the alert points does it get?
+
+<details>
+<summary>Answer</summary>
+
+Half. The share is taken for the causes and for the symptoms apart, and then the average of the two: 0% and 100%.
+
+</details>
+
+2. Why does the scorer need a naive diagnosis?
+
+<details>
+<summary>Answer</summary>
+
+60 points sound good. But if "blame the first alert's service" also gets 60, the AI has added nothing.
+
+</details>
+
+3. Why is the explanation not scored?
+
+<details>
+<summary>Answer</summary>
+
+Only a person or another AI could do that. A person is slow, and an AI makes mistakes that would then be in the score, differently in each run.
+
+**The trap:** the explanation is still worth reading. A right answer for a wrong reason fails with the next incident.
+
+</details>

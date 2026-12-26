@@ -4,7 +4,9 @@
     "causes": [
       {
         "service": "dishpatch-payment-provider",
-        "what": "the provider refuses connections"
+        "what": "the provider refuses connections",
+        "category": "unavailable",
+        "actions": ["contact_provider"]
       }
     ],
     "alertCount": 5,
@@ -56,7 +58,9 @@
     "causes": [
       {
         "service": "dishpatch-api",
-        "what": "the new version has a wrong database host"
+        "what": "the new version has a wrong database host",
+        "category": "bad_configuration",
+        "actions": ["rollback", "fix_configuration"]
       }
     ],
     "alertCount": 1,
@@ -76,7 +80,9 @@
     "causes": [
       {
         "service": "dishpatch-dispatch-worker",
-        "what": "couriers on the way never arrive"
+        "what": "couriers on the way never arrive",
+        "category": "stuck_work",
+        "actions": ["restart", "fix_code"]
       }
     ],
     "alertCount": 1,
@@ -96,7 +102,9 @@
     "causes": [
       {
         "service": "dishpatch-api",
-        "what": "the server ends live connections"
+        "what": "the server ends live connections",
+        "category": "dropped_connections",
+        "actions": ["restart", "fix_code"]
       }
     ],
     "alertCount": 1,
@@ -116,7 +124,9 @@
     "causes": [
       {
         "service": "dishpatch-kitchen-worker",
-        "what": "each message takes 20 seconds"
+        "what": "each message takes 20 seconds",
+        "category": "slow_processing",
+        "actions": ["scale_out", "fix_code"]
       }
     ],
     "alertCount": 2,
@@ -143,7 +153,9 @@
     "causes": [
       {
         "service": "dishpatch-kitchen-worker",
-        "what": "the code fails for one dish"
+        "what": "the code fails for one dish",
+        "category": "bad_input",
+        "actions": ["fix_code", "remove_bad_input"]
       }
     ],
     "alertCount": 3,
@@ -177,7 +189,9 @@
     "causes": [
       {
         "service": "dishpatch-api",
-        "what": "the process keeps memory and never gives it back"
+        "what": "the process keeps memory and never gives it back",
+        "category": "memory_leak",
+        "actions": ["restart", "fix_code"]
       }
     ],
     "alertCount": 1,
@@ -197,7 +211,9 @@
     "causes": [
       {
         "service": "dishpatch-api",
-        "what": "the new version has a wrong database host, takes messages although it is not ready, and uses up their tries"
+        "what": "the new version has a wrong database host, takes messages although it is not ready, and uses up their tries",
+        "category": "bad_configuration",
+        "actions": ["rollback", "fix_configuration"]
       }
     ],
     "alertCount": 3,
@@ -234,7 +250,9 @@
     "causes": [
       {
         "service": "dishpatch-api",
-        "what": "the query of the restaurant list takes 5 seconds"
+        "what": "the query of the restaurant list takes 5 seconds",
+        "category": "slow_query",
+        "actions": ["fix_code"]
       }
     ],
     "alertCount": 12,
@@ -304,7 +322,9 @@
     "causes": [
       {
         "service": "dishpatch-api",
-        "what": "database connections are taken from the pool and never given back"
+        "what": "database connections are taken from the pool and never given back",
+        "category": "connection_leak",
+        "actions": ["restart", "fix_code"]
       }
     ],
     "alertCount": 8,
@@ -378,7 +398,9 @@
     "causes": [
       {
         "service": "dishpatch-api",
-        "what": "database connections are taken from the pool and never given back"
+        "what": "database connections are taken from the pool and never given back",
+        "category": "connection_leak",
+        "actions": ["restart", "fix_code"]
       }
     ],
     "alertCount": 8,
@@ -452,11 +474,15 @@
     "causes": [
       {
         "service": "dishpatch-payment-provider",
-        "what": "half of the answers are errors"
+        "what": "half of the answers are errors",
+        "category": "errors",
+        "actions": ["contact_provider"]
       },
       {
         "service": "dishpatch-dispatch-worker",
-        "what": "couriers on the way never arrive"
+        "what": "couriers on the way never arrive",
+        "category": "stuck_work",
+        "actions": ["restart", "fix_code"]
       }
     ],
     "alertCount": 5,
@@ -509,7 +535,9 @@
     "causes": [
       {
         "service": "dishpatch-payment-provider",
-        "what": "each answer takes 8 seconds longer"
+        "what": "each answer takes 8 seconds longer",
+        "category": "slow_responses",
+        "actions": ["contact_provider"]
       }
     ],
     "alertCount": 7,

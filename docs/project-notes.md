@@ -1326,3 +1326,43 @@ From `dataset/run.py`:
 ```python
 # The place in the row must not tell the scenario either. Always out of all of them, so a single one keeps its number.
 ```
+
+## B3: the format of a diagnosis, and the scorer
+
+**What:** a JSON Schema for a diagnosis, `dataset/score.py` that compares it with the truth, and `dataset/naive.py`, a diagnosis without any thought. The rules are in `dataset/README.md`.
+
+### Decisions
+
+| Decision                                           | Why                                                                             | Rejected                                                              |
+| -------------------------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| closed lists for the category and the first step   | a program can compare them (Szino)                                              | judging free text with another AI: its mistakes would be in the score |
+| more than one first step can be right              | a leak can be stopped by a restart and repaired in the code                     | one right answer                                                      |
+| nothing for the category when the service is wrong | "errors" in the wrong service is no half of the truth                           | each part alone                                                       |
+| a penalty that grows with the confidence           | a confident wrong answer costs time at night, a doubt does not                  | only missing points                                                   |
+| results below 0 are possible                       | otherwise silence and a confident mistake would both be 0                       | 0 as the lowest                                                       |
+| each deploy must be judged                         | "it was not the deploy" is half of the answer in `innocent-deploy`              | only the causes                                                       |
+| the average of the two roles for the alerts        | most alerts are symptoms, so "all are symptoms" would be right in most cases    | counting the right ones                                               |
+| the holdout set only as an average                 | whoever sees a single result begins to repair it                                | a table for both                                                      |
+| a small validator of our own                       | it needs no package; it knows only what this schema uses, and a test holds that | `jsonschema`                                                          |
+
+### Results
+
+`dataset/naive.py` on the three incidents of B2:
+
+| Incident                       | Points |
+| ------------------------------ | ------ |
+| `slow-list-empty-pool`         | 48     |
+| `innocent-deploy`              | -4     |
+| the holdout set (one incident) | 77     |
+
+- In `innocent-deploy` the naive one blames the deploy, and that is worse than no answer. This is what the scenario is for.
+- One result alone says little: where the first alert is in the right service, no thought is needed. The whole dataset will show the level that an AI has to beat.
+
+### The code, with its comments
+
+From `score.py`:
+
+```python
+# The better one of two with the same service; the other one stays, and counts as wrong.
+"""The average over the causes and the symptoms: otherwise "all are symptoms" would already be a good answer."""
+```
