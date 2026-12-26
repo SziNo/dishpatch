@@ -47,6 +47,7 @@ public sealed class OrderTests(ApiFixture fixture, DemoDatabase demo) : OrderTes
         Assert.Equal(1, await api.Metric("dishpatch_payment_duration_seconds_count", "result=\"approved\""));
         Assert.Equal(1, await api.Metric("dishpatch_order_status_changes_total", "status=\"paid\""));
         Assert.Equal(2, await api.Metric("dishpatch_payment_attempts_total", "result=\"declined\""));
+        Assert.Equal(2, await api.Metric("dishpatch_order_status_changes_total", "status=\"payment_failed\""));
     }
 
     [Fact]

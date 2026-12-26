@@ -23,7 +23,8 @@ internal sealed class MenuCache(Valkey valkey, CacheSettings settings, FaultSwit
     {
         if (faults.Active(FaultCatalog.CacheDisabled) is not null)
         {
-            s_operations.Add(1, new("operation", "get"), new("result", "bypassed"));
+            // A value of its own would tell everybody who looks at the metric what was switched on.
+            s_operations.Add(1, new("operation", "get"), new("result", "miss"));
             return await load();
         }
 

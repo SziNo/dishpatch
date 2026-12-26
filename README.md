@@ -11,24 +11,24 @@ switched on from configuration, and a catalog of incidents with their known caus
 
 Work in progress, built phase by phase. Each phase is one or two pull requests.
 
-| Phase | What                                                                          | Status      |
-| ----- | ----------------------------------------------------------------------------- | ----------- |
-| A0    | the repository, the docs                                                      | done        |
-| A1    | the .NET skeleton, `api` with its image, minimal CI, the ruleset's checks     | done        |
-| A2    | data model, migrations, the setup SQL and the database roles, `seed-demo`     | done        |
-| A3    | sign-in, Keycloak, roles, staff and their restaurant                          | done        |
-| A4a   | restaurants, menus with the cache, the admin API                              | done        |
-| A4b   | cart, checkout, `payment-provider`, the resilient payment call                | done        |
-| A5a   | the outbox and its relay, the queues, `kitchen-worker`                        | done        |
-| A5b   | `dispatch-worker`, the order board API, one order as one trace                | done        |
-| A6    | live tracking with SignalR and the Valkey backplane                           | done        |
-| A7    | frontend: sign-in, restaurants, menu, cart, checkout, the OpenAPI drift check | done        |
-| A8    | frontend: live tracking, the order board, the admin area                      | done        |
-| A9a   | fault injection in every service                                              | done        |
-| A9b   | the load generator, the first incident scenarios                              | done        |
-| A10a  | a copy that is not ready takes no messages; the Dependabot alerts             | done        |
-| A10b  | the full local stack with observability, the complete CI, measurements        | done        |
-| A11   | the incident catalog, the runbooks, the "Before the platform" list            | not started |
+| Phase | What                                                                          | Status |
+| ----- | ----------------------------------------------------------------------------- | ------ |
+| A0    | the repository, the docs                                                      | done   |
+| A1    | the .NET skeleton, `api` with its image, minimal CI, the ruleset's checks     | done   |
+| A2    | data model, migrations, the setup SQL and the database roles, `seed-demo`     | done   |
+| A3    | sign-in, Keycloak, roles, staff and their restaurant                          | done   |
+| A4a   | restaurants, menus with the cache, the admin API                              | done   |
+| A4b   | cart, checkout, `payment-provider`, the resilient payment call                | done   |
+| A5a   | the outbox and its relay, the queues, `kitchen-worker`                        | done   |
+| A5b   | `dispatch-worker`, the order board API, one order as one trace                | done   |
+| A6    | live tracking with SignalR and the Valkey backplane                           | done   |
+| A7    | frontend: sign-in, restaurants, menu, cart, checkout, the OpenAPI drift check | done   |
+| A8    | frontend: live tracking, the order board, the admin area                      | done   |
+| A9a   | fault injection in every service                                              | done   |
+| A9b   | the load generator, the first incident scenarios                              | done   |
+| A10a  | a copy that is not ready takes no messages; the Dependabot alerts             | done   |
+| A10b  | the full local stack with observability, the complete CI, measurements        | done   |
+| A11   | the incident catalog, the runbooks, the "Before the platform" list            | done   |
 
 ## Stack
 
@@ -88,7 +88,9 @@ To send simulated customers, or to break something on purpose, see `apps/loadgen
   [`apps/dispatch-worker/README.md`](apps/dispatch-worker/README.md) and
   [`apps/payment-provider/README.md`](apps/payment-provider/README.md): the simulations.
 - [`apps/loadgen/README.md`](apps/loadgen/README.md): the simulated customers and their profiles.
-- [`docs/incidents/`](docs/incidents/README.md): failures on purpose, each with its real cause and measured numbers.
+- [`docs/incidents/`](docs/incidents/README.md): failures on purpose, each with its real cause, its alerts and measured numbers.
+- [`apps/alerts/`](apps/alerts/README.md) and [`docs/runbooks/`](docs/runbooks/README.md): the alert rules, and what to do for each.
+- [`docs/before-the-platform.md`](docs/before-the-platform.md): everything the platform has to provide.
 - [`apps/db/README.md`](apps/db/README.md): the roles, the setup SQL, the schemas, new migrations.
 - [`docs/project-brief.md`](docs/project-brief.md): the brief the project started from.
 - [`docs/project-notes.md`](docs/project-notes.md): what was built, why, and how, phase by phase.

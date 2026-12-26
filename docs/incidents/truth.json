@@ -1,0 +1,511 @@
+{
+  "payment-down": {
+    "incidents": 1,
+    "causes": [
+      {
+        "service": "dishpatch-payment-provider",
+        "what": "the provider refuses connections"
+      }
+    ],
+    "alertCount": 5,
+    "services": [
+      "dishpatch-api",
+      "dishpatch-dispatch-worker",
+      "dishpatch-payment-provider"
+    ],
+    "alerts": [
+      {
+        "alert": "PaymentCircuitOpen",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 50,
+        "role": "symptom"
+      },
+      {
+        "alert": "PaymentCallsFailing",
+        "service": "dishpatch-payment-provider",
+        "count": 1,
+        "firstSeconds": 75,
+        "role": "cause"
+      },
+      {
+        "alert": "ApiErrorRateHigh",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 75,
+        "role": "symptom"
+      },
+      {
+        "alert": "OrdersNotPaid",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 85,
+        "role": "symptom"
+      },
+      {
+        "alert": "DeliveriesFallingBehind",
+        "service": "dishpatch-dispatch-worker",
+        "count": 1,
+        "firstSeconds": 170,
+        "role": "symptom"
+      }
+    ]
+  },
+  "bad-deploy": {
+    "incidents": 1,
+    "causes": [
+      {
+        "service": "dishpatch-api",
+        "what": "the new version has a wrong database host"
+      }
+    ],
+    "alertCount": 1,
+    "services": ["dishpatch-api"],
+    "alerts": [
+      {
+        "alert": "QueueReaderPaused",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 45,
+        "role": "cause"
+      }
+    ]
+  },
+  "lost-couriers": {
+    "incidents": 1,
+    "causes": [
+      {
+        "service": "dishpatch-dispatch-worker",
+        "what": "couriers on the way never arrive"
+      }
+    ],
+    "alertCount": 1,
+    "services": ["dishpatch-dispatch-worker"],
+    "alerts": [
+      {
+        "alert": "DeliveriesFallingBehind",
+        "service": "dishpatch-dispatch-worker",
+        "count": 1,
+        "firstSeconds": 140,
+        "role": "cause"
+      }
+    ]
+  },
+  "restless-connections": {
+    "incidents": 1,
+    "causes": [
+      {
+        "service": "dishpatch-api",
+        "what": "the server ends live connections"
+      }
+    ],
+    "alertCount": 1,
+    "services": ["dishpatch-api"],
+    "alerts": [
+      {
+        "alert": "LiveConnectionsUnstable",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 90,
+        "role": "cause"
+      }
+    ]
+  },
+  "slow-kitchen": {
+    "incidents": 1,
+    "causes": [
+      {
+        "service": "dishpatch-kitchen-worker",
+        "what": "each message takes 20 seconds"
+      }
+    ],
+    "alertCount": 2,
+    "services": ["dishpatch-kitchen-worker"],
+    "alerts": [
+      {
+        "alert": "QueueBacklog",
+        "service": "dishpatch-kitchen-worker",
+        "count": 1,
+        "firstSeconds": 90,
+        "role": "cause"
+      },
+      {
+        "alert": "OrdersStartLate",
+        "service": "dishpatch-kitchen-worker",
+        "count": 1,
+        "firstSeconds": 110,
+        "role": "symptom"
+      }
+    ]
+  },
+  "poisoned-dish": {
+    "incidents": 1,
+    "causes": [
+      {
+        "service": "dishpatch-kitchen-worker",
+        "what": "the code fails for one dish"
+      }
+    ],
+    "alertCount": 3,
+    "services": ["dishpatch-kitchen-worker"],
+    "alerts": [
+      {
+        "alert": "MessagesFailing",
+        "service": "dishpatch-kitchen-worker",
+        "count": 1,
+        "firstSeconds": 90,
+        "role": "cause"
+      },
+      {
+        "alert": "QueueBacklog",
+        "service": "dishpatch-kitchen-worker",
+        "count": 1,
+        "firstSeconds": 140,
+        "role": "symptom"
+      },
+      {
+        "alert": "DeadLettersPresent",
+        "service": "dishpatch-kitchen-worker",
+        "count": 1,
+        "firstSeconds": 180,
+        "role": "symptom"
+      }
+    ]
+  },
+  "memory-leak": {
+    "incidents": 1,
+    "causes": [
+      {
+        "service": "dishpatch-api",
+        "what": "the process keeps memory and never gives it back"
+      }
+    ],
+    "alertCount": 1,
+    "services": ["dishpatch-api"],
+    "alerts": [
+      {
+        "alert": "MemoryHigh",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 95,
+        "role": "cause"
+      }
+    ]
+  },
+  "bad-deploy-takes-messages": {
+    "incidents": 1,
+    "causes": [
+      {
+        "service": "dishpatch-api",
+        "what": "the new version has a wrong database host, and takes messages although it is not ready"
+      }
+    ],
+    "alertCount": 3,
+    "services": ["dishpatch-api"],
+    "alerts": [
+      {
+        "alert": "QueueBacklog",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 75,
+        "role": "symptom"
+      },
+      {
+        "alert": "MessagesFailing",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 85,
+        "role": "cause"
+      },
+      {
+        "alert": "DeadLettersPresent",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 165,
+        "role": "symptom"
+      }
+    ]
+  },
+  "slow-list-empty-pool": {
+    "incidents": 1,
+    "causes": [
+      {
+        "service": "dishpatch-api",
+        "what": "the query of the restaurant list takes 5 seconds"
+      }
+    ],
+    "alertCount": 12,
+    "services": ["dishpatch-api", "dishpatch-dispatch-worker"],
+    "alerts": [
+      {
+        "alert": "DatabasePoolExhausted",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 70,
+        "role": "symptom"
+      },
+      {
+        "alert": "ApiLatencyHigh",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["/api/restaurants/"],
+        "firstSeconds": 80,
+        "role": "cause"
+      },
+      {
+        "alert": "ApiLatencyHigh",
+        "service": "dishpatch-api",
+        "count": 3,
+        "where": [
+          "/api/cart/",
+          "/api/cart/items/{dishId:guid}",
+          "/api/orders/"
+        ],
+        "firstSeconds": 80,
+        "role": "symptom"
+      },
+      {
+        "alert": "ApiErrorRateHigh",
+        "service": "dishpatch-api",
+        "count": 4,
+        "where": [
+          "/api/restaurants/",
+          "/api/cart/",
+          "/api/cart/items/{dishId:guid}",
+          "/api/orders/"
+        ],
+        "firstSeconds": 110,
+        "role": "symptom"
+      },
+      {
+        "alert": "MessagesFailing",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["status"],
+        "firstSeconds": 155,
+        "role": "symptom"
+      },
+      {
+        "alert": "DeliveriesFallingBehind",
+        "service": "dishpatch-dispatch-worker",
+        "count": 1,
+        "firstSeconds": 170,
+        "role": "symptom"
+      },
+      {
+        "alert": "DeadLettersPresent",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["status-dlq"],
+        "firstSeconds": 240,
+        "role": "symptom"
+      }
+    ]
+  },
+  "leaking-pool-cascade": {
+    "incidents": 1,
+    "causes": [
+      {
+        "service": "dishpatch-api",
+        "what": "database connections are taken from the pool and never given back"
+      }
+    ],
+    "alertCount": 8,
+    "services": ["dishpatch-api", "dishpatch-dispatch-worker"],
+    "alerts": [
+      {
+        "alert": "QueueReaderPaused",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["status"],
+        "firstSeconds": 85,
+        "role": "symptom"
+      },
+      {
+        "alert": "DatabasePoolExhausted",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 105,
+        "role": "cause"
+      },
+      {
+        "alert": "QueueBacklog",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["status"],
+        "firstSeconds": 115,
+        "role": "symptom"
+      },
+      {
+        "alert": "ApiErrorRateHigh",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["/api/restaurants/"],
+        "firstSeconds": 120,
+        "role": "symptom"
+      },
+      {
+        "alert": "ApiLatencyHigh",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["/api/restaurants/"],
+        "firstSeconds": 120,
+        "role": "symptom"
+      },
+      {
+        "alert": "QueueMessagesOld",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["status"],
+        "firstSeconds": 130,
+        "role": "symptom"
+      },
+      {
+        "alert": "LiveConnectionsUnstable",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 130,
+        "role": "symptom"
+      },
+      {
+        "alert": "DeliveriesFallingBehind",
+        "service": "dishpatch-dispatch-worker",
+        "count": 1,
+        "firstSeconds": 170,
+        "role": "symptom"
+      }
+    ]
+  },
+  "two-faults": {
+    "incidents": 2,
+    "causes": [
+      {
+        "service": "dishpatch-payment-provider",
+        "what": "half of the answers are errors"
+      },
+      {
+        "service": "dishpatch-dispatch-worker",
+        "what": "couriers on the way never arrive"
+      }
+    ],
+    "alertCount": 5,
+    "services": [
+      "dishpatch-api",
+      "dishpatch-dispatch-worker",
+      "dishpatch-payment-provider"
+    ],
+    "alerts": [
+      {
+        "alert": "PaymentCircuitOpen",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 60,
+        "role": "symptom"
+      },
+      {
+        "alert": "PaymentCallsFailing",
+        "service": "dishpatch-payment-provider",
+        "count": 1,
+        "firstSeconds": 80,
+        "role": "cause"
+      },
+      {
+        "alert": "ApiErrorRateHigh",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["/api/orders/"],
+        "firstSeconds": 95,
+        "role": "symptom"
+      },
+      {
+        "alert": "OrdersNotPaid",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 105,
+        "role": "symptom"
+      },
+      {
+        "alert": "DeliveriesFallingBehind",
+        "service": "dishpatch-dispatch-worker",
+        "count": 1,
+        "firstSeconds": 140,
+        "role": "cause"
+      }
+    ]
+  },
+  "innocent-deploy": {
+    "incidents": 1,
+    "causes": [
+      {
+        "service": "dishpatch-payment-provider",
+        "what": "each answer takes 8 seconds longer"
+      }
+    ],
+    "alertCount": 7,
+    "services": [
+      "dishpatch-api",
+      "dishpatch-dispatch-worker",
+      "dishpatch-payment-provider"
+    ],
+    "alerts": [
+      {
+        "alert": "PaymentCircuitOpen",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 75,
+        "role": "symptom"
+      },
+      {
+        "alert": "PaymentCallsFailing",
+        "service": "dishpatch-payment-provider",
+        "count": 1,
+        "firstSeconds": 105,
+        "role": "cause"
+      },
+      {
+        "alert": "ApiErrorRateHigh",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["/api/orders/"],
+        "firstSeconds": 115,
+        "role": "symptom"
+      },
+      {
+        "alert": "OrdersNotPaid",
+        "service": "dishpatch-api",
+        "count": 1,
+        "firstSeconds": 120,
+        "role": "symptom"
+      },
+      {
+        "alert": "PaymentSlow",
+        "service": "dishpatch-payment-provider",
+        "count": 1,
+        "firstSeconds": 180,
+        "role": "cause"
+      },
+      {
+        "alert": "ApiLatencyHigh",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["/api/orders/"],
+        "firstSeconds": 180,
+        "role": "symptom"
+      },
+      {
+        "alert": "DeliveriesFallingBehind",
+        "service": "dishpatch-dispatch-worker",
+        "count": 1,
+        "firstSeconds": 185,
+        "role": "symptom"
+      }
+    ]
+  },
+  "busy-but-healthy": {
+    "incidents": 0,
+    "causes": [],
+    "alertCount": 0,
+    "services": [],
+    "alerts": []
+  }
+}

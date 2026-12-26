@@ -6,8 +6,9 @@
 # Usage: scripts/compose-check.sh        (needs the images of scripts/build-images.sh)
 set -euo pipefail
 
-compose=(docker compose --project-name dishpatch-check --file "$(dirname "$0")/../compose.yaml")
-trap '"${compose[@]}" down --volumes --timeout 5 >/dev/null 2>&1 || true' EXIT
+apps=$(cd "$(dirname "$0")/.." && pwd)
+compose=(docker compose --project-name dishpatch-check --file "$apps/compose.yaml")
+trap 'docker rm --force dishpatch-check-prometheus >/dev/null 2>&1; "${compose[@]}" down --volumes --timeout 5 >/dev/null 2>&1 || true' EXIT
 
 export DISHPATCH_SIMULATION_SPEED=20 # an order would need two minutes
 
@@ -81,6 +82,14 @@ for round in first second; do
     load=$(DISHPATCH_LOAD_PROFILE=smoke DISHPATCH_LOAD_MINUTES=0.4 "${compose[@]}" run --rm loadgen 2>&1) ||
       { "${compose[@]}" logs --no-color --tail 50; echo "$load"; echo "FAIL  the load generator"; exit 1; }
     echo "PASS  the load generator: $(grep -E 'orders_placed\.' <<<"$load" | tr -s ' .')"
+
+    # The alert rules, against the metrics that these containers really give. Only Prometheus, in the version and with the files of
+    # compose.observability.yaml, because its whole image is almost 4 GB.
+    docker run --detach --rm --name dishpatch-check-prometheus --network dishpatch-check_default --publish 127.0.0.1:9090:9090 \
+      --volume "$apps/observability/prometheus.yaml:/etc/prometheus/prometheus.yml:ro" --volume "$apps/alerts:/alerts:ro" \
+      "prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c" >/dev/null
+    "$apps/scripts/check-alerts.py" || { echo "FAIL  the alert rules"; exit 1; }
+    docker rm --force dishpatch-check-prometheus >/dev/null
   fi
   "${compose[@]}" down --timeout 10 >/dev/null 2>&1 # the volume stays
 done

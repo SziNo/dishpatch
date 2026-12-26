@@ -26,6 +26,7 @@ services:
     volumes:
       - ./observability/prometheus.yaml:/otel-lgtm/prometheus.yaml:ro
       - ./observability/collector.yaml:/collector.yaml:ro
+      - ./alerts:/alerts:ro
 
   api: *observed
   payment-provider: *observed

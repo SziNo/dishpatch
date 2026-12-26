@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using Microsoft.AspNetCore.Http;
@@ -78,6 +79,28 @@ public sealed class FlowTests(DemoDatabase demo) : IAsyncLifetime
         }
 
         Assert.DoesNotContain("Typed", _api.Output + kitchen.Output + dispatch.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>The other names in alerts/rules.yaml have their value checked in the tests of their service.</summary>
+    [Fact]
+    public async Task The_alert_rules_find_the_metrics_of_the_queues_the_pool_and_the_connections()
+    {
+        await using (var live = new LiveClient(_api.Http.BaseAddress!.ToString(), () => _issuer.Token(Guid.NewGuid().ToString())))
+        {
+            await live.Start();
+        }
+
+        await Eventually.True(async () =>
+        {
+            var metrics = await _api.Management.GetStringAsync("/metrics", Cancel);
+            return new[]
+            {
+                """^db_client_connection_max\{.*db_client_connection_pool_name="dishpatch-api".*\} [1-9]""",
+                """^dishpatch_outbox_oldest_age_seconds\{""",
+                """^dishpatch_queue_oldest_age_seconds\{.*queue="status".*\} """,
+                """^signalr_server_connection_duration_seconds_count\{.*\} 1""",
+            }.All(name => Regex.IsMatch(metrics, name, RegexOptions.Multiline));
+        });
     }
 
     [Fact]

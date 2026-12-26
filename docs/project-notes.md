@@ -940,7 +940,7 @@ new(reader.WholeNumber("DISHPATCH_STAFF_WAIT_SECONDS", 120, 0, 3600));
 
 - The ConfigMap is mounted as a folder, without `subPath`. The kubelet needs up to about a minute to renew it: a fault does not start
   in the second of the commit.
-- An alert on `dishpatch_faults_active` would tell the answer to whoever investigates. Better leave it out of what the AI sees first.
+- (Rules without it: A11.) An alert on `dishpatch_faults_active` would tell the answer to whoever investigates. Better leave it out of what the AI sees first.
 
 ### The code, with its comments
 
@@ -1124,4 +1124,63 @@ From `compose.observability.yaml`:
 
 ```yaml
 # "docker compose logs" still works. Without "async", a container could not start before the collector.
+```
+
+## A11: the catalog, the alert rules, the runbooks, the list for the platform
+
+**What:** 12 scenarios and a control, each measured with real alert rules. 22 rules, a runbook for each, a truth file for the scoring, and
+[everything the platform has to provide](before-the-platform.md).
+
+### Szino's two requirements for the alert rules
+
+1. **A rule gives nothing away.** It refers to no fault name, not to `dishpatch_faults_active`, and not to the log lines about the faults. Annotations hold no hint
+   either. Those signs are the truth for the scoring, and the platform hides them from the triage. If a rule seemed possible only with
+   such a sign, it was written from the real symptom: latency, error rate, the age of a queue, the number of connections.
+2. **A rule uses exactly the metric names and labels that the tests hold**, so it still works after the change into a `PrometheusRule`. A check fails when a rule refers to
+   something that does not exist.
+
+`apps/scripts/check-alerts.py` enforces both in every pull request, against the metrics of the running services. It asks Prometheus itself to take the
+rules apart, so there is no second parser of our own.
+
+### How the three special scenarios were understood
+
+The notes held no description of them, so this is my reading, for Szino to correct: a **cascade** is one fault that runs through several parts
+(`leaking-pool-cascade`), a **double fault** is two independent ones at once (`two-faults`), a **misleading deploy** is a harmless change just before the
+real failure (`innocent-deploy`).
+
+### Decisions
+
+| Decision                                                                 | Why                                                                                          | Rejected                                                      |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| the rules are a real Prometheus file in `apps/`                          | they could be measured, and the platform takes them over with the folder                     | a table in the notes                                          |
+| the truth is a separate file, `docs/incidents/truth.json`                | it can be hidden, and the rules can be shown                                                 | labels in the rules                                           |
+| `service` says where the symptom was measured                            | naming the cause would be the answer                                                         | a label with the cause                                        |
+| the check runs in the required job `image`, with `prom/prometheus` alone | 119 MB instead of almost a gigabyte, the same version and the same files as in the big image | only after the merge, when a silent rule is already on `main` |
+| a switched-off cache counts as `miss`, not as `bypassed`                 | the old value told what was switched on                                                      | hiding the metric                                             |
+| no rule for a rollout that does not finish                               | the applications cannot see it; it needs Kubernetes' own metrics                             | a rule on a metric that does not exist here                   |
+
+### Results
+
+- **49 alerts for 13 incidents** in the 12 scenarios, and none in the control with ten times the visitors. The table is in
+  [the catalog](incidents/README.md).
+- **The new check found five gaps at once:** names that the rules used and no test held. They have tests now.
+- **The first alert is a symptom in five scenarios.** Whoever takes the first alert for the cause is wrong there.
+- **A full connection pool can give up good messages.** The consumer was not paused, probably because `/readyz` still gets a connection now and then, and some status messages failed five times.
+  The readiness gate of A10a protects from a database that is away, not from one that is too busy. The messages are in `status-dlq`, not lost. Left as it is, because it makes the scenario
+  real; the runbook says to send them back.
+- The rules were tried with mistakes on purpose; each one is refused: a metric that does not exist, a label that does not exist, a value that no test names, and the name
+  of a fault in an annotation.
+
+### The code, with its comments
+
+From `apps/alerts/rules.yaml`:
+
+```yaml
+# Label "service": where the symptom was measured, which is not always where the cause is.
+```
+
+From `check-alerts.py`:
+
+```python
+# A Prometheus that has just started knows nothing yet.
 ```

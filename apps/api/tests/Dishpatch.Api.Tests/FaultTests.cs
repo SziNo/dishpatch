@@ -17,13 +17,13 @@ public sealed class FaultTests(ApiFixture fixture, DemoDatabase demo) : OrderTes
         var menu = $"/api/restaurants/{Open[0].Id}/menu";
         await Fixture.Json(menu, api: api);
         await Fixture.Json(menu, api: api);
-        var hits = await Hits();
+        var (hits, misses) = (await Hits(), await Misses());
         Assert.NotEqual(0, hits);
 
         await _faults.Switch(api, "cache.disabled");
         await Fixture.Json(menu, api: api);
         // /metrics may repeat its last answer for a short time, so the first look can be too early.
-        await Eventually.True(async () => await api.Metric("dishpatch_cache_operations_total", "result=\"bypassed\"") == 1);
+        await Eventually.True(async () => await Misses() == misses + 1);
         Assert.Equal(hits, await Hits());
 
         await _faults.Switch(api, "db.slow-query", """, "delayMs": 900""");
@@ -44,6 +44,7 @@ public sealed class FaultTests(ApiFixture fixture, DemoDatabase demo) : OrderTes
         Assert.InRange(await Seconds(api, "/api/version"), 0, 0.8);
 
         Task<double> Hits() => api.Metric("dishpatch_cache_operations_total", "result=\"hit\"");
+        Task<double> Misses() => api.Metric("dishpatch_cache_operations_total", "result=\"miss\"");
         async Task<double> Cpu() => await api.Metric("dotnet_process_cpu_time_seconds_total", "cpu_mode=\"user\"");
     }
 

@@ -1,0 +1,178 @@
+# Proposed alerts, as an ordinary Prometheus rule file. The platform puts "groups" into a PrometheusRule and sets its own limits.
+#
+# Two rules for the rules (scripts/check-alerts.py enforces both):
+# - They speak about symptoms only. Nothing here may refer to the switched-on failures: not their names, not their metric,
+#   not their log lines. Those belong to the scoring, and whoever investigates must not see them.
+# - Every metric, label and label value here exists in a running stack.
+#
+# Label "service": where the symptom was measured, which is not always where the cause is.
+groups:
+  - name: dishpatch-api
+    rules:
+      - alert: ApiErrorRateHigh
+        expr: |
+          sum by (job, http_route) (rate(http_server_request_duration_seconds_count{job="dishpatch-api", http_response_status_code=~"5.."}[2m]))
+            / sum by (job, http_route) (rate(http_server_request_duration_seconds_count{job="dishpatch-api"}[2m])) > 0.05
+        for: 1m
+        labels: { severity: critical, service: dishpatch-api }
+        annotations:
+          summary: "More than 5% of the requests to {{ $labels.http_route }} fail"
+      - alert: ApiLatencyHigh
+        expr: |
+          histogram_quantile(0.95, sum by (job, http_route, le) (
+            rate(http_server_request_duration_seconds_bucket{job="dishpatch-api", http_route!="/api/hubs/live"}[2m]))) > 1
+        for: 1m
+        labels: { severity: warning, service: dishpatch-api }
+        annotations:
+          summary: "The p95 of {{ $labels.http_route }} is above one second"
+      - alert: DatabasePoolExhausted
+        expr: |
+          sum by (job, instance) (db_client_connection_count{db_client_connection_state="used"})
+            / sum by (job, instance) (db_client_connection_max) > 0.9
+        for: 1m
+        labels: { severity: critical, service: "{{ $labels.job }}" }
+        annotations:
+          summary: "Almost every database connection of {{ $labels.instance }} is in use"
+      - alert: CacheHitRateLow
+        expr: |
+          (sum by (job) (rate(dishpatch_cache_operations_total{operation="get", result="hit"}[2m])) or 0 * sum by (job) (rate(dishpatch_cache_operations_total{operation="get"}[2m])))
+            / sum by (job) (rate(dishpatch_cache_operations_total{operation="get"}[2m])) < 0.5
+        for: 1m
+        labels: { severity: warning, service: dishpatch-api }
+        annotations:
+          summary: "Less than half of the menus come from the cache"
+      - alert: LiveConnectionsUnstable
+        expr: |
+          sum by (job) (increase(signalr_server_connection_duration_seconds_count[1m]))
+            > 2 * sum by (job) (avg_over_time(signalr_server_active_connections[2m])) and sum by (job) (avg_over_time(signalr_server_active_connections[2m])) > 0
+        for: 1m
+        labels: { severity: warning, service: dishpatch-api }
+        annotations:
+          summary: "The live connections last less than half a minute on average"
+
+  - name: dishpatch-payments
+    rules:
+      - alert: PaymentCallsFailing
+        expr: |
+          sum by (job) (rate(dishpatch_payment_attempts_total{result=~"error|timeout"}[2m]))
+            / sum by (job) (rate(dishpatch_payment_attempts_total[2m])) > 0.1
+        for: 1m
+        labels: { severity: critical, service: dishpatch-payment-provider }
+        annotations:
+          summary: "More than 10% of the calls to the payment provider fail or time out"
+      - alert: PaymentSlow
+        expr: |
+          histogram_quantile(0.95, sum by (job, le) (rate(dishpatch_payment_duration_seconds_bucket[2m]))) > 2
+        for: 1m
+        labels: { severity: warning, service: dishpatch-payment-provider }
+        annotations:
+          summary: "The p95 of a payment is above two seconds"
+      - alert: PaymentCircuitOpen
+        expr: max by (job) (max_over_time(dishpatch_payment_circuit[1m])) == 2
+        for: 30s
+        labels: { severity: critical, service: dishpatch-api }
+        annotations:
+          summary: "The API has stopped calling the payment provider"
+      - alert: OrdersNotPaid
+        expr: |
+          sum by (job) (rate(dishpatch_order_status_changes_total{status="payment_failed"}[2m]))
+            / sum by (job) (rate(dishpatch_order_status_changes_total{status="placed"}[2m])) > 0.2
+        for: 1m
+        labels: { severity: critical, service: dishpatch-api }
+        annotations:
+          summary: "More than 20% of the new orders end without a payment"
+
+  - name: dishpatch-orders
+    rules:
+      - alert: OrdersStartLate
+        expr: |
+          histogram_quantile(0.95, sum by (job, le) (rate(dishpatch_order_time_to_status_seconds_bucket{status="preparing"}[2m]))) > 30
+        for: 1m
+        labels: { severity: warning, service: dishpatch-kitchen-worker }
+        annotations:
+          summary: "The p95 from the order to the start of the cooking is above 30 seconds"
+      - alert: DeliveriesFallingBehind
+        expr: |
+          sum by (job) (rate(dishpatch_order_status_changes_total{status="delivered"}[2m]))
+            < 0.5 * sum by (job) (rate(dishpatch_order_status_changes_total{status="paid"}[2m] offset 1m))
+        for: 1m
+        labels: { severity: critical, service: dishpatch-dispatch-worker }
+        annotations:
+          summary: "Less than half as many orders are delivered as were paid"
+
+  - name: dishpatch-queues
+    rules:
+      # One queue is seen by several services; "max" takes one of the equal numbers. The service is the one that reads the queue.
+      - alert: QueueBacklog
+        expr: max by (queue) (sum by (queue, instance) (dishpatch_queue_messages{queue=~"kitchen|dispatch|status"})) > 15
+        for: 1m
+        labels: &reader
+          severity: warning
+          service: '{{ if eq $labels.queue "status" }}dishpatch-api{{ else }}dishpatch-{{ $labels.queue }}-worker{{ end }}'
+        annotations:
+          summary: "More than 15 messages of the queue {{ $labels.queue }} are not finished"
+      - alert: QueueMessagesOld
+        expr: max by (queue) (dishpatch_queue_oldest_age_seconds) > 15
+        for: 1m
+        labels: *reader
+        annotations:
+          summary: "The oldest message of the queue {{ $labels.queue }} waits for more than 15 seconds"
+      - alert: QueueReaderPaused
+        expr: max by (job, instance, queue) (dishpatch_queue_paused) == 1
+        for: 30s
+        labels: { severity: warning, service: "{{ $labels.job }}" }
+        annotations:
+          summary: "{{ $labels.instance }} is not ready and takes no messages"
+      - alert: MessagesFailing
+        expr: |
+          sum by (job, queue) (rate(dishpatch_messages_processed_total{result="error"}[2m]))
+            / sum by (job, queue) (rate(dishpatch_messages_processed_total[2m])) > 0.05
+        for: 1m
+        labels: { severity: warning, service: "{{ $labels.job }}" }
+        annotations:
+          summary: "More than 5% of the messages of the queue {{ $labels.queue }} fail"
+      - alert: DeadLettersPresent
+        expr: max by (queue) (dishpatch_queue_messages{queue=~".+-dlq", state="visible"}) > 0
+        labels:
+          severity: critical
+          service: '{{ if eq $labels.queue "status-dlq" }}dishpatch-api{{ else if eq $labels.queue "kitchen-dlq" }}dishpatch-kitchen-worker{{ else }}dishpatch-dispatch-worker{{ end }}'
+        annotations:
+          summary: "Messages were given up: the queue {{ $labels.queue }} is not empty"
+      - alert: OutboxNotDraining
+        expr: max by (job) (dishpatch_outbox_oldest_age_seconds) > 30
+        for: 1m
+        labels: { severity: warning, service: "{{ $labels.job }}" }
+        annotations:
+          summary: "A message of {{ $labels.job }} waits for more than 30 seconds to be sent"
+
+  - name: dishpatch-processes
+    rules:
+      - alert: ServiceDown
+        expr: up{job=~"dishpatch-.+"} == 0
+        for: 30s
+        labels: { severity: critical, service: "{{ $labels.job }}" }
+        annotations:
+          summary: "{{ $labels.instance }} does not answer"
+      - alert: ProcessRestarted
+        expr: max by (job, instance) (resets(dotnet_process_cpu_time_seconds_total[5m])) > 0
+        labels: { severity: warning, service: "{{ $labels.job }}" }
+        annotations:
+          summary: "{{ $labels.instance }} has started again"
+      - alert: CpuHigh
+        expr: sum by (job, instance) (rate(dotnet_process_cpu_time_seconds_total[2m])) > 1
+        for: 1m
+        labels: { severity: warning, service: "{{ $labels.job }}" }
+        annotations:
+          summary: "{{ $labels.instance }} uses more than one processor"
+      - alert: MemoryHigh
+        expr: max by (job, instance) (dotnet_process_memory_working_set_bytes) > 400e6
+        for: 1m
+        labels: { severity: warning, service: "{{ $labels.job }}" }
+        annotations:
+          summary: "{{ $labels.instance }} uses more than 400 MB of memory"
+      - alert: ThreadPoolSaturated
+        expr: max by (job, instance) (dotnet_thread_pool_queue_length) > 20 or max by (job, instance) (dotnet_thread_pool_thread_count) > 100
+        for: 1m
+        labels: { severity: warning, service: "{{ $labels.job }}" }
+        annotations:
+          summary: "Work waits for a thread in {{ $labels.instance }}"
