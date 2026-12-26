@@ -57,10 +57,13 @@ internal static class FaultFile
         Takes("perMinute", line.PerMinute is null || defaults.PerMinute is not null);
         Takes("dishId", line.DishId is null || defaults.DishId is not null);
         Takes("service", line.Service is null || defaults.Service is not null);
+        Takes("rampSeconds", line.RampSeconds is null || defaults.DelayMs is not null);
         Require(line.Share is null or (> 0 and <= 1), "share must be more than 0 and at most 1");
         // A message is hidden for 30 seconds: a longer wait would be another failure than the one asked for.
         Require(line.DelayMs is null or (>= 1 and <= 25_000), "delayMs must be from 1 to 25000");
         Require(line.PerMinute is null or (>= 1 and <= 6000), "perMinute must be from 1 to 6000");
+        Require(line.RampSeconds is null or (>= 1 and <= 86_400), "rampSeconds must be from 1 to 86400");
+        Require(line.PeriodSeconds is null or (>= 2 and <= 86_400), "periodSeconds must be from 2 to 86400");
         Require(line.Service is null || entry.Services!.Contains(line.Service), "that service cannot have it");
         Require(!line.Enabled || defaults.DishId is null || line.DishId is not null, "dishId is missing");
         return new Fault
@@ -70,6 +73,8 @@ internal static class FaultFile
             PerMinute = line.PerMinute ?? defaults.PerMinute,
             DishId = line.DishId ?? defaults.DishId,
             Service = line.Service ?? defaults.Service,
+            RampSeconds = line.RampSeconds,
+            PeriodSeconds = line.PeriodSeconds,
         };
 
         void Takes(string setting, bool allowed) => Require(allowed, $"it has no setting {setting}");
@@ -83,5 +88,6 @@ internal static class FaultFile
     }
 
     private sealed record Line(
-        bool Enabled = false, double? Share = null, int? DelayMs = null, int? PerMinute = null, Guid? DishId = null, string? Service = null);
+        bool Enabled = false, double? Share = null, int? DelayMs = null, int? PerMinute = null, Guid? DishId = null, string? Service = null,
+        int? RampSeconds = null, int? PeriodSeconds = null);
 }

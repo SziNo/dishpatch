@@ -1,9 +1,11 @@
 {
   "payment-down": {
     "set": "dev",
-    "factor": {
-      "from": 0.8,
-      "to": 1.4
+    "load": {
+      "factor": {
+        "from": 0.8,
+        "to": 1.4
+      }
     },
     "seconds": [
       {
@@ -28,9 +30,11 @@
   },
   "bad-deploy": {
     "set": "dev",
-    "factor": {
-      "from": 0.8,
-      "to": 1.4
+    "load": {
+      "factor": {
+        "from": 0.8,
+        "to": 1.4
+      }
     },
     "seconds": [
       {
@@ -58,9 +62,11 @@
   },
   "lost-couriers": {
     "set": "holdout",
-    "factor": {
-      "from": 0.8,
-      "to": 1.4
+    "load": {
+      "factor": {
+        "from": 0.8,
+        "to": 1.4
+      }
     },
     "seconds": [
       {
@@ -85,9 +91,11 @@
   },
   "restless-connections": {
     "set": "dev",
-    "factor": {
-      "from": 0.8,
-      "to": 1.4
+    "load": {
+      "factor": {
+        "from": 0.8,
+        "to": 1.4
+      }
     },
     "seconds": [
       {
@@ -122,9 +130,11 @@
   },
   "slow-kitchen": {
     "set": "dev",
-    "factor": {
-      "from": 0.8,
-      "to": 1.4
+    "load": {
+      "factor": {
+        "from": 0.8,
+        "to": 1.4
+      }
     },
     "seconds": [
       {
@@ -155,9 +165,12 @@
   },
   "poisoned-dish": {
     "set": "holdout",
-    "factor": {
-      "from": 0.8,
-      "to": 1.4
+    "load": {
+      "factor": {
+        "from": 0.8,
+        "to": 1.4
+      },
+      "favourite_dish": "4992d0d1-7215-8690-80dc-919688f1bd75"
     },
     "seconds": [
       {
@@ -173,7 +186,6 @@
         "to": 120
       }
     ],
-    "dish": "4992d0d1-7215-8690-80dc-919688f1bd75",
     "steps": [
       {
         "fault": "kitchen.poison",
@@ -186,9 +198,11 @@
   },
   "memory-leak": {
     "set": "dev",
-    "factor": {
-      "from": 0.8,
-      "to": 1.4
+    "load": {
+      "factor": {
+        "from": 0.8,
+        "to": 1.4
+      }
     },
     "seconds": [
       {
@@ -219,9 +233,11 @@
   },
   "bad-deploy-takes-messages": {
     "set": "dev",
-    "factor": {
-      "from": 0.9,
-      "to": 1.4
+    "load": {
+      "factor": {
+        "from": 0.9,
+        "to": 1.4
+      }
     },
     "seconds": [
       {
@@ -255,9 +271,11 @@
   },
   "slow-list-empty-pool": {
     "set": "dev",
-    "factor": {
-      "from": 0.9,
-      "to": 1.4
+    "load": {
+      "factor": {
+        "from": 0.9,
+        "to": 1.4
+      }
     },
     "seconds": [
       {
@@ -288,9 +306,11 @@
   },
   "leaking-pool-cascade": {
     "set": "dev",
-    "factor": {
-      "from": 0.8,
-      "to": 1.4
+    "load": {
+      "factor": {
+        "from": 0.8,
+        "to": 1.4
+      }
     },
     "seconds": [
       {
@@ -321,9 +341,11 @@
   },
   "impatient-consumer": {
     "set": "holdout",
-    "factor": {
-      "from": 0.8,
-      "to": 1.4
+    "load": {
+      "factor": {
+        "from": 0.8,
+        "to": 1.4
+      }
     },
     "seconds": [
       {
@@ -360,9 +382,11 @@
   },
   "two-faults": {
     "set": "dev",
-    "factor": {
-      "from": 0.8,
-      "to": 1.4
+    "load": {
+      "factor": {
+        "from": 0.8,
+        "to": 1.4
+      }
     },
     "seconds": [
       {
@@ -403,9 +427,11 @@
   },
   "innocent-deploy": {
     "set": "dev",
-    "factor": {
-      "from": 0.8,
-      "to": 1.4
+    "load": {
+      "factor": {
+        "from": 0.8,
+        "to": 1.4
+      }
     },
     "seconds": [
       {
@@ -446,12 +472,123 @@
       }
     ]
   },
+  "slow-memory-leak": {
+    "set": "dev",
+    "load": {
+      "factor": {
+        "from": 0.8,
+        "to": 1.4
+      }
+    },
+    "seconds": [
+      {
+        "from": 90,
+        "to": 150
+      },
+      {
+        "from": 620,
+        "to": 720
+      },
+      {
+        "from": 90,
+        "to": 120
+      }
+    ],
+    "steps": [
+      {
+        "fault": "memory.leak",
+        "settings": {
+          "perMinute": {
+            "from": 36,
+            "to": 50
+          }
+        },
+        "cause": 0
+      }
+    ]
+  },
+  "creeping-list": {
+    "set": "holdout",
+    "load": {
+      "factor": {
+        "from": 0.8,
+        "to": 1.4
+      }
+    },
+    "seconds": [
+      {
+        "from": 90,
+        "to": 150
+      },
+      {
+        "from": 480,
+        "to": 560
+      },
+      {
+        "from": 90,
+        "to": 120
+      }
+    ],
+    "steps": [
+      {
+        "fault": "db.slow-query",
+        "settings": {
+          "delayMs": {
+            "from": 5000,
+            "to": 7000
+          },
+          "rampSeconds": {
+            "from": 300,
+            "to": 400
+          }
+        },
+        "cause": 0
+      }
+    ]
+  },
+  "flapping-provider": {
+    "set": "dev",
+    "load": {
+      "factor": {
+        "from": 0.8,
+        "to": 1.4
+      }
+    },
+    "seconds": [
+      {
+        "from": 90,
+        "to": 150
+      },
+      {
+        "from": 700,
+        "to": 780
+      },
+      {
+        "from": 90,
+        "to": 120
+      }
+    ],
+    "steps": [
+      {
+        "fault": "payment.errors",
+        "settings": {
+          "periodSeconds": {
+            "from": 280,
+            "to": 340
+          }
+        },
+        "cause": 0
+      }
+    ]
+  },
   "busy-but-healthy": {
     "set": "dev",
-    "profile": "rush",
-    "factor": {
-      "from": 0.8,
-      "to": 1
+    "load": {
+      "profile": "rush",
+      "factor": {
+        "from": 0.8,
+        "to": 1
+      }
     },
     "seconds": [
       {
@@ -465,6 +602,35 @@
       {
         "from": 90,
         "to": 115
+      }
+    ],
+    "steps": []
+  },
+  "ordinary-day": {
+    "set": "holdout",
+    "load": {
+      "profile": "day",
+      "day_minutes": 24,
+      "start_hour": {
+        "oneOf": [8, 9, 10]
+      },
+      "factor": {
+        "from": 0.8,
+        "to": 1
+      }
+    },
+    "seconds": [
+      {
+        "from": 240,
+        "to": 300
+      },
+      {
+        "from": 420,
+        "to": 480
+      },
+      {
+        "from": 90,
+        "to": 120
       }
     ],
     "steps": []

@@ -32,10 +32,12 @@ export const options = {
       timeUnit: "1s",
       preAllocatedVUs: 200, // enough for 80 a second: making new ones in the middle loses arrivals
       maxVUs: 300,
-      stages: profile.browse.map((stage) => ({
-        target: stage.perSecond,
-        duration: seconds(stage.share),
-      })),
+      stages: profile.browse
+        .filter((stage) => stage.share > 0)
+        .map((stage) => ({
+          target: stage.perSecond,
+          duration: seconds(stage.share),
+        })),
       gracefulStop: "20s",
     },
     live: {

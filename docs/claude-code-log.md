@@ -201,3 +201,9 @@ wrong.
 - **Decided by Szino:** closed lists, partial points, the penalty, both causes of a double fault, the naive diagnosis.
 - **Done alone:** the weights. They are a judgment, and stand at the top of `score.py`.
 - **Unsure:** whether 25 points for a confident wrong cause are enough. The whole dataset will show it.
+
+## B4: a day's traffic, slow and flapping faults
+
+- **Done alone:** the numbers of the day, the settings `rampSeconds` and `periodSeconds`, which new scenarios are in the holdout set.
+- **Went wrong:** the first period of the flapping provider was too short, and its alerts never stopped. Measured again.
+- **Corrected in B3's work:** the scorer mixed alerts of the same name.

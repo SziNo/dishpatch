@@ -25,7 +25,7 @@ dataset/run.py --seed 1 slow-kitchen two-faults      # only these
 ```
 out/seed-1/dev/incident-04/
   incident.json        id, format version, from, to, the services
-  alerts.json          every alert that fired: alert, service, labels, firedAt, resolvedAt (null: still fires), runbook
+  alerts.json          every time an alert fired: id, alert, service, labels, firedAt, resolvedAt (null: still fires), runbook
   changes.json         what ran and what changed, see below
   metrics.jsonl.gz     one series in a line: name, labels, values [[unix seconds, number or null], ...], every 5 seconds
   logs.jsonl.gz        one log line in a line, as the service wrote it, and the container's name

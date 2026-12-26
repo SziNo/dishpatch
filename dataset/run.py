@@ -84,7 +84,9 @@ def deploys_of(run, before):
 def truth_of(name, scenario, planned, seed, run, fired):
     """The catalog's truth, with this run's own times and alerts."""
     known = json.loads((HERE.parent / "docs/incidents/truth.json").read_text())[name]
-    causes = {(alert["alert"], alert["service"]) for alert in known["alerts"] if alert["role"] == "cause"}
+    # The same alert can be a cause for one route, and a symptom for the others.
+    causes = {(alert["alert"], alert["service"], where) for alert in known["alerts"] if alert["role"] == "cause" for where in alert.get("where", [None])}
+    here = [(one["alert"], one["service"], one["labels"].get("http_route") or one["labels"].get("queue")) for one in fired]
     # Each step that is a cause has its number in the catalog's list. A harmless deploy before it is not the start.
     moments = iter(run["steps"])
     starts = {step["cause"]: moment for step in planned["steps"] if "wait" not in step for moment, _ in [next(moments)] if "cause" in step}
@@ -92,10 +94,10 @@ def truth_of(name, scenario, planned, seed, run, fired):
         "scenario": name, "set": scenario["set"], "seed": seed, "plan": planned,
         "incidents": known["incidents"],
         "causes": [{**cause, "startedAt": export.iso(starts[number]), "endedAt": export.iso(run["back"])} for number, cause in enumerate(known["causes"])],
-        "alerts": [{"alert": one["alert"], "service": one["service"], "labels": one["labels"], "firedAt": one["firedAt"],
-                    "role": "cause" if (one["alert"], one["service"]) in causes else "symptom"} for one in fired],
+        "alerts": [{**{key: one[key] for key in ("id", "alert", "service", "labels", "firedAt")}, "role": "cause" if key_of in causes else "symptom"}
+                   for one, key_of in zip(fired, here, strict=True)],
         # Without it the incident is not a fair question: nothing pointed at the cause.
-        "causeAlertsMissing": sorted(alert for alert, service in causes if not any((one["alert"], one["service"]) == (alert, service) for one in fired)),
+        "causeAlertsMissing": sorted({cause[0] for cause in causes - set(here)}),
     }
 
 
@@ -103,7 +105,7 @@ def one(name, scenario, seed, folder):
     """Runs one incident and exports it. Returns the stack and what is wrong with the export."""
     planned = plan(name, scenario, seed)
     seconds = planned["seconds"]
-    stack = incident.Stack(True, planned.get("profile", "steady"), (sum(seconds) + 25) / 60, planned.get("dish", ""), planned["factor"])
+    stack = incident.Stack(True, (sum(seconds) + 25) / 60, **{"profile": "steady", **planned["load"]})
     stack.up()
     api = stack.run("ps", "--quiet", "api", text=True).stdout.strip()
     before = {step["deploy"]: export.value_of(api, step["deploy"]) for step in planned["steps"] if "deploy" in step}

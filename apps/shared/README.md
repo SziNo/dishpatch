@@ -108,6 +108,9 @@ file; each takes its own faults from it:
 | `dispatch.stuck`             | `dispatch-worker`                              |                                | couriers on the way never arrive                               |
 
 - `share` is more than 0 and at most 1; `delayMs` is from 1 to 25000; `perMinute` is from 1 to 6000.
+- **`rampSeconds`**, for every fault with `delayMs`: the delay grows from nothing to its whole length in this time.
+- **`periodSeconds`**, for every fault: it comes and goes. It is on for the first half of each period, and off for the second. The metric follows it; the log says only that the fault was
+  switched on.
 - The file is read every two seconds. When a fault goes off, what it held (memory, connections) is given back.
 - **A wrong file** (an unknown name or setting, a value out of its range) stops the start. Later it changes nothing, and one line
   with the level `error` tells why.

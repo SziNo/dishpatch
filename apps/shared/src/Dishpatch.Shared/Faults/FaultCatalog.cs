@@ -67,11 +67,31 @@ public sealed record Fault
     /// <summary>For a fault that more than one service can have.</summary>
     public string? Service { get; init; }
 
+    /// <summary>The delay grows from nothing to its whole length in this time.</summary>
+    public int? RampSeconds { get; init; }
+
+    /// <summary>It comes and goes: on for the first half of each period, off for the second.</summary>
+    public int? PeriodSeconds { get; init; }
+
+    /// <returns>What it is after this time; null in the quiet half of a period.</returns>
+    internal Fault? After(TimeSpan time)
+    {
+        if (PeriodSeconds is { } period && time.TotalSeconds % period >= period / 2.0)
+        {
+            return null;
+        }
+
+        return RampSeconds is { } ramp && time.TotalSeconds < ramp
+            ? this with { DelayMs = (int)(DelayMs!.Value * time.TotalSeconds / ramp) }
+            : this;
+    }
+
     public TimeSpan Delay => TimeSpan.FromMilliseconds(DelayMs ?? 0);
 
     /// <summary>For the log. Numbers and ids from the configuration, nothing a user typed.</summary>
     public override string ToString() => string.Join(", ", new (string Name, object? Value)[]
     {
         ("share", Share), ("delayMs", DelayMs), ("perMinute", PerMinute), ("dishId", DishId), ("service", Service),
+        ("rampSeconds", RampSeconds), ("periodSeconds", PeriodSeconds),
     }.Where(setting => setting.Value is not null).Select(setting => FormattableString.Invariant($"{setting.Name} {setting.Value}")));
 }

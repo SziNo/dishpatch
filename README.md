@@ -32,7 +32,7 @@ The phases A0 to A11 built the system. Part B makes it a better target for testi
 | B1    | a consumer that pauses when a dependency is away                              | done        |
 | B2    | change events, the offline dataset of incidents                               | done        |
 | B3    | the format of a diagnosis, the scorer                                         | done        |
-| B4    | a day's traffic, slow and flapping faults                                     | not started |
+| B4    | a day's traffic, slow and flapping faults                                     | done        |
 | B5    | the service catalog, SLOs as code                                             | not started |
 | B6    | prompt injection                                                              | not started |
 | B7    | a bad release                                                                 | not started |

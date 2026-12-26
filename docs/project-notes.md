@@ -1366,3 +1366,55 @@ From `score.py`:
 # The better one of two with the same service; the other one stays, and counts as wrong.
 """The average over the causes and the symptoms: otherwise "all are symptoms" would already be a good answer."""
 ```
+
+## B4: a day's traffic, slow and flapping faults
+
+**What:** the load generator has a profile `day`, and a fault can grow slowly or come and go. Three new scenarios and a second control use them.
+
+### Decisions
+
+| Decision                                                              | Why                                                                                                     | Rejected                            |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `rampSeconds` and `periodSeconds` are settings of the existing faults | each fault can use them, and no name is new                                                             | new faults like `db.creeping-query` |
+| the time counts from the moment the service saw the fault             | it needs no clock in the file. A service that starts again begins again                                 | a start time in the file            |
+| the metric `dishpatch_faults_active` follows the period               | the truth must say when the fault was really there                                                      | 1 all the time                      |
+| the day is a table with 24 numbers                                    | easy to read and to change                                                                              | a formula                           |
+| the length of a day is a setting of its own                           | a run can be a part of a day, a day, or a month                                                         | making a longer run stretch the day |
+| the customers order less at night too                                 | otherwise the night would have the same number of orders                                                | only the visitors                   |
+| `ordinary-day` and `creeping-list` are in the holdout set             | a false alarm in a control counts most in the final measurement; the creeping one has a cousin in `dev` | all new ones in `dev`               |
+| a period of about five minutes for the flapping provider              | with two minutes the alerts never stopped, because the rules look back two minutes                      | a short period                      |
+
+### Results
+
+One run of each, with `dataset/run.py --seed 1`:
+
+| Scenario            | Alerts | What it shows                                                                     |
+| ------------------- | ------ | --------------------------------------------------------------------------------- |
+| `slow-memory-leak`  | 1      | 312 MB before, 743 MB after eleven minutes; the alert came after three and a half |
+| `creeping-list`     | 14     | the first alert after 142 seconds, the full pool after 272                        |
+| `flapping-provider` | 14     | three rounds; four or five alerts fire in each one, and stop again                |
+| `ordinary-day`      | **0**  | from 19 to 125 requests a second and back, twice                                  |
+
+- **Three and a half minutes for the leak, because the API was already at 312 MB**: the day's traffic had run on the same stack just before. After a fresh start it takes longer. The truth has the real
+  start in both cases.
+- After a leak the memory stays above 400 MB for some time, so the next incident gets a fresh stack.
+
+### What was corrected in the dataset
+
+- **Each alert has an id now, and a diagnosis uses it.** Before, the scorer put all alerts with the same name and service together. But `ApiLatencyHigh` of the slow list is the cause, and the same alert
+  for the cart is a symptom.
+- An alert that is resolved and fires again has two entries now. Before, they looked like one long one.
+
+### The code, with its comments
+
+From `FaultCatalog.cs`:
+
+```csharp
+/// <summary>It comes and goes: on for the first half of each period, off for the second.</summary>
+```
+
+From `settings.js`:
+
+```js
+/** How long a customer waits now, compared with the busiest hour: at night there are fewer orders too. */
+```

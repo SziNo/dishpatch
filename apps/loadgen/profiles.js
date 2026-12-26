@@ -42,4 +42,17 @@ export const profiles = {
     pause: 2,
     live: 20,
   },
+  /**
+   * A whole day, quicker: DISHPATCH_LOAD_DAY_MINUTES long. When the load lasts longer, the next day follows.
+   * hours: visitors in a second at each full hour. The night is quiet, and there are two tops: lunch and dinner.
+   */
+  day: {
+    minutes: 60,
+    hours: [
+      2, 1, 1, 1, 1, 1, 2, 3, 5, 6, 8, 18, 30, 20, 8, 6, 8, 18, 36, 40, 28, 14,
+      7, 4,
+    ],
+    pause: 1,
+    live: 20,
+  },
 };
