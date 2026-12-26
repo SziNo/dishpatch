@@ -172,3 +172,4 @@ wrong.
   the run before it was still being removed.
 - **Corrected by itself:** the log lines of the cascade were written from memory first. The real ones were different.
 - **Not tested here:** the rules as a `PrometheusRule`, and with more than one copy of each service.
+- **Went wrong:** a file of Python's cache (`__pycache__`) was committed with this phase. The next pull request removed it, and `.gitignore` knows it now.
