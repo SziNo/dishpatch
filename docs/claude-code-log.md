@@ -177,3 +177,7 @@ wrong.
   tries a slow machine could use up all five before the order was there. Made to happen on purpose with a delay, then repaired.
 - **Went wrong, and is older too:** the checks for that repair were red because of another test. It took a payment that the test before it had left open for its own.
   Also made to happen on purpose first. Each of these tests starts without open payments now.
+
+## After A11
+
+- **Decided by Szino:** the browser tests on a developer's machine run with `--disable-gpu`. The CI is as before.
