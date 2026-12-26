@@ -1,0 +1,81 @@
+{
+  "rotated-password": {
+    "incidents": 1,
+    "measured": "locally, once",
+    "causes": [
+      {
+        "service": "dishpatch-api",
+        "what": "the password of its database role was changed, and the running pods still have the old one",
+        "category": "bad_configuration",
+        "actions": ["restart"]
+      }
+    ],
+    "alerts": [
+      {
+        "alert": "QueueReaderPaused",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["status"],
+        "firstSeconds": 100,
+        "role": "cause"
+      },
+      {
+        "alert": "QueueBacklog",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["status"],
+        "firstSeconds": 135,
+        "role": "symptom"
+      },
+      {
+        "alert": "ApiErrorRateHigh",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["/api/restaurants/"],
+        "firstSeconds": 140,
+        "role": "cause"
+      },
+      {
+        "alert": "QueueMessagesOld",
+        "service": "dishpatch-api",
+        "count": 1,
+        "where": ["status"],
+        "firstSeconds": 150,
+        "role": "symptom"
+      }
+    ]
+  },
+  "lost-node": {
+    "incidents": 1,
+    "measured": "no",
+    "causes": [
+      {
+        "service": "platform",
+        "what": "a node is gone, with every pod on it",
+        "category": "unavailable",
+        "actions": ["none"]
+      }
+    ],
+    "alerts": [
+      {
+        "alert": "ServiceDown",
+        "service": "dishpatch-api",
+        "count": 1,
+        "role": "cause"
+      }
+    ]
+  },
+  "evicted-for-its-logs": {
+    "incidents": 1,
+    "measured": "only how much the API logs",
+    "causes": [
+      {
+        "service": "dishpatch-api",
+        "what": "a limit for ephemeral storage that is smaller than its own log files",
+        "category": "bad_configuration",
+        "actions": ["rollback", "fix_configuration"]
+      }
+    ],
+    "alerts": []
+  }
+}

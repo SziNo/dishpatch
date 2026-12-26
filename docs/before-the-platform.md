@@ -19,6 +19,8 @@ without AWS.
 - The `sales-report` command of the `api` image is a CronJob for the night, with 2 readers. As a noisy neighbour it runs by day with 28 to 40. **The database's own metrics (CPU,
   connections by `application_name`) should be collected:** locally there are none, and they would show this at once.
 - Each `api` pod can open 20 connections, and so can each worker: count them against `max_connections`.
+- **A changed password needs a restart of the pods:** they read it once, at the start. `/readyz` does not notice it, because the open connections go on
+  ([measured](incidents/platform/rotated-password.md)). So a rotation has to restart the deployment.
 - **To check:** the master user owns the database that `db_name` made, so no extra `GRANT` is needed.
 
 ## Cache and live updates: ElastiCache for Valkey
@@ -63,6 +65,9 @@ without AWS.
 - **A startup probe that allows for 20 seconds or more.** With a quarter of a processor the API needed up to 9 seconds, with a whole one 1.4
   ([measured](project-notes.md)).
 - Memory after the start: 60 MiB for `api`, 53 for a worker, 23 for the payment provider; `api` used 175 MiB under load. A first limit for `api`: 384 MiB.
+- No `limits.ephemeral-storage` below what the kubelet keeps of the logs: they count too, and `api` wrote 35 MiB in an hour with the profile `steady`
+  ([why](incidents/platform/evicted-for-its-logs.md)).
+- Copies on different nodes (`topologySpreadConstraints`), and a `PodDisruptionBudget`. A lost node costs its pods for about six minutes, unless `tolerationSeconds` is smaller.
 - `preStop`: a short sleep. `terminationGracePeriodSeconds`: more than 25 seconds and the sleep together.
 - The faults: a ConfigMap mounted as a folder, without `subPath`, with `DISHPATCH_FAULTS_ENABLED` and `DISHPATCH_FAULTS_FILE`. It needs up to a minute to
   arrive.
@@ -93,6 +98,14 @@ The first ones are SLOs as code: [`apps/catalog`](../apps/catalog/README.md), wi
 | delivery time           | p90 of `dishpatch_order_time_to_status_seconds` with `status="delivered"` under 3 minutes at speed 1 |
 | settlements             | no `dishpatch_payment_settlements_total` with `result="error"` for longer than 10 minutes            |
 | live freshness          | p95 of `dishpatch_live_delay_seconds` under 2 seconds                                                |
+
+### Rules that only the platform can have
+
+- a rollout that does not finish: `kube_deployment_status_condition`
+- a lost node: `kube_node_status_condition{condition="Ready"}`
+- evicted pods: `kube_pod_status_reason{reason="Evicted"}`
+
+The change feed should also have the changes of the secrets (their names and times, never the values).
 
 ## What the AI under test must not see
 

@@ -237,3 +237,9 @@ wrong.
 - **Unsure:** the report uses the API's database role. A role of its own would be cleaner, but the rule says four.
 - **Went wrong:** the first measurement, with 8 readers, was worthless: the database was idle, because the readers had not started. The new test failed three times because of its own data and the order of the
   fields, not because of the report.
+
+## B9: scenarios only for the platform
+
+- **Done alone:** which failures of Dishpatch fit the three topics, and the one local run with a changed password.
+- **Unsure:** everything marked "not tried yet". I know the lost node and the eviction only from the documentation.
+- **Good to know:** I expected the customers' requests to fail first. The queue was first: ten messages at once need more connections than are open.

@@ -1053,3 +1053,43 @@ No. The API is waiting, not computing: its processor use is even lower than befo
 A neighbour is noisy only when something is scarce. On 16 free processors nobody would notice the report.
 
 </details>
+
+## B9: scenarios only for the platform
+
+1. The database password was changed, and the service goes on for a while. Why?
+
+<details>
+<summary>Answer</summary>
+
+PostgreSQL asks for the password only when a connection is opened. The pool keeps its open ones, and they go on.
+
+**The trap:** "it works after the change, so the change was fine". It fails with the next new connection, perhaps hours later.
+
+</details>
+
+2. Would it be better if `/readyz` opened a new connection each time?
+
+<details>
+<summary>Answer</summary>
+
+No. Then all copies would be not ready at the same moment, and nobody would answer at all. Now most requests still work. The log and the alerts tell about it.
+
+</details>
+
+3. A container has a read-only filesystem. How can it be evicted for using too much storage?
+
+<details>
+<summary>Answer</summary>
+
+By its logs. It writes them to standard output, but the kubelet keeps them in files on the node, and counts them for the pod.
+
+</details>
+
+4. A node is lost. Why are its pods not replaced after 50 seconds, when Kubernetes notices it?
+
+<details>
+<summary>Answer</summary>
+
+It could be a short network failure. Each pod tolerates it for 300 seconds by default. A deployment can ask for less with `tolerationSeconds`.
+
+</details>

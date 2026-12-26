@@ -34,7 +34,7 @@ def main() -> int:
             for part in re.finditer(r"service: (\S+).*?(?=^---|\Z)", (APPS / "catalog/slos.yaml").read_text(), re.DOTALL | re.MULTILINE)}
 
     problems = [f"{name}: not in both of the catalog and compose.yaml" for name in services.keys() ^ images]
-    problems += [f"{name}: not in both of the catalog and diagnosis.schema.json" for name in services.keys() ^ set(named)]
+    problems += [f"{name}: not in both of the catalog and diagnosis.schema.json" for name in services.keys() ^ (set(named) - {"platform"})]
     for name, service in services.items():
         for call in service["calls"]:
             if call["to"] not in services or call["how"] not in ("http", "queue") or (call["how"] == "queue") != (call.get("queue") in queues):

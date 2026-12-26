@@ -28,6 +28,8 @@ read this folder while it is tested.
 | [busy-but-healthy](busy-but-healthy.md)                                 | control | only more visitors: `rush`, `spike`                                            | nothing                                                           | 0      | 0                      | 0         |
 | [ordinary-day](ordinary-day.md)                                         | control | a whole day of visitors, quicker                                               | nothing                                                           | 0      | 0                      | 0         |
 
+**Three more need Kubernetes** and are not in the dataset: [platform](platform/README.md).
+
 ## Alerts and incidents
 
 **106 alerts belong to 21 incidents.** This is what the platform's noise reduction can be measured with: many alerts have to become one incident with

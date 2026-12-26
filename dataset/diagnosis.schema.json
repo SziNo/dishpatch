@@ -53,9 +53,10 @@
               "dishpatch-payment-provider",
               "dishpatch-kitchen-worker",
               "dishpatch-dispatch-worker",
-              "dishpatch-sales-report"
+              "dishpatch-sales-report",
+              "platform"
             ],
-            "description": "Where the cause is, not where it is seen"
+            "description": "Where the cause is, not where it is seen. platform: below the services, a node for example"
           },
           "category": {
             "type": "string",

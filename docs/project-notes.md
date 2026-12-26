@@ -1642,3 +1642,39 @@ From `incident.py`:
 ```python
 # Stopped and not killed: its last line goes to the log. The answer is empty when it had ended by itself, or never ran.
 ```
+
+## B9: scenarios only for the platform
+
+**What:** three scenarios that the local stack cannot run, written down with the right answer: [a changed password, a lost node, an eviction for storage](incidents/platform/README.md).
+
+### Decisions
+
+| Decision                                                | Why                                                                                                                          | Rejected                                                          |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| a folder and a `truth.json` of their own                | `dataset/run.py` runs everything in the other one                                                                            | one file, with a mark "do not run"                                |
+| each file says what was tried and what is only expected | an expectation that looks like a measurement would make a wrong answer key                                                   | firing times for all three, guessed                               |
+| the changed password was tried here once                | the database part needs no Kubernetes                                                                                        | only the theory. It would have missed that the queue is hit first |
+| the eviction is caused by the API's own logs            | the containers write no files, so this is how it could really happen here                                                    | a program that fills `/tmp`: it would be made for the test only   |
+| a diagnosis can say `platform`                          | a lost node is not the fault of a service                                                                                    | the service with the most lost pods                               |
+| no set (`dev`, `holdout`) yet                           | nothing can run them, and Szino should decide it when something can                                                          |                                                                   |
+| `/readyz` stays as it is                                | if it opened a new connection each time, a changed password would take **all** copies away at once, instead of some requests |                                                                   |
+
+### Results
+
+- The changed password, one local run: nothing to see for a minute, then 55 requests with 500 while more connections were needed, 504 messages waiting, no dead letter, `/readyz` green all the time. After the old
+  password was back, everything was handled.
+- The API's log in one run of the dataset: 4.8 MB in about eight minutes with the profile `steady`.
+- `check-incidents.py` checks the new folder too: each file has a truth, and each answer is one that a diagnosis can give.
+- **Not tried:** the lost node and the eviction. They need the platform.
+
+The numbers of Kubernetes (50 seconds until a node counts as lost, 300 seconds until its pods are replaced, logs count as ephemeral storage) are from its documentation:
+[nodes](https://kubernetes.io/docs/concepts/architecture/nodes/), [taints and tolerations](https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/),
+[ephemeral storage](https://kubernetes.io/docs/concepts/storage/ephemeral-storage/).
+
+### The code, with its comments
+
+There is almost none: only the check learned about the folder. From `check-incidents.py`:
+
+```python
+# docs/incidents/platform/ has the scenarios that only the platform can run: the same for its files and its truth.json.
+```
