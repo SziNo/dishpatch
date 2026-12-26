@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Runs one incident on the local stack under load, and prints what the metrics said.
 
-Usage: scripts/incident.py STEP [STEP ...] [--dish ID] [--seconds BEFORE DURING AFTER] [--alerts]
+Usage: scripts/incident.py STEP [STEP ...] [--dish ID] [--old-orders N] [--seconds BEFORE DURING AFTER] [--alerts]
 
 With --alerts, Prometheus runs too, with alerts/rules.yaml, and every alert that fired is listed. The rules look at the
 last two minutes and wait for one more, so the times are longer then.
@@ -10,8 +10,11 @@ A step is one of
   payment.latency                         a fault with its default settings
   payment.latency:'{"delayMs": 3000}'     a fault with settings
   deploy:DISHPATCH_DB_HOST=postgers       a second API with this setting, as in a rolling update
+  release:0.2.0                           the API of another release instead of the running one (scripts/build-release.sh)
   wait:20                                 seconds before the next step
 The steps run one after the other when the time DURING begins; at its end all of them are taken back.
+
+--old-orders gives the shop a past (old-orders.sql) before the load begins; some releases are only slow with one.
 
 The stack stays up for the next one: docker compose --file compose.yaml down --volumes
 """
@@ -154,6 +157,7 @@ class Stack:
         if observed:
             self.compose += ["--file", APPS / "compose.observability.yaml"]
         self.env = os.environ | {
+            "DISHPATCH_DB_CPUS": "2",
             "DISHPATCH_FAULTS_FOLDER": str(folder),
             "DISHPATCH_LOAD_MINUTES": f"{minutes:.2f}",
         } | {f"DISHPATCH_LOAD_{name.upper()}": str(value) for name, value in load.items()}
@@ -163,9 +167,24 @@ class Stack:
 
     def up(self):
         self.run("up", "--detach", "--no-build", "--wait")
-        for address in ("http://127.0.0.1:8180/realms/dishpatch", "http://127.0.0.1:8081/readyz"):
+        self.wait_for("http://127.0.0.1:8180/realms/dishpatch", "http://127.0.0.1:8081/readyz")
+
+    @staticmethod
+    def wait_for(*addresses):
+        for address in addresses:
             subprocess.run(["curl", "-fsS", "--retry", "60", "--retry-delay", "1", "--retry-all-errors", "-o", os.devnull, address],
                            check=True, capture_output=True)
+
+    def old_orders(self, count):
+        with open(APPS / "scripts/old-orders.sql", "rb") as sql:
+            self.run("exec", "--no-TTY", "postgres", "psql", "--quiet", "--username", "postgres", "--dbname", "dishpatch",
+                     "--set", f"orders={count}", stdin=sql)
+
+    def release(self, tag):
+        """Another image for the API. There is one copy here, so nobody answers for some seconds; on the platform the old one stays until the new is ready."""
+        self.env["DISHPATCH_API_TAG"] = tag
+        self.run("up", "--detach", "--no-build", "--no-deps", "api")
+        self.wait_for("http://127.0.0.1:8081/readyz")
 
     def down(self):
         self.run("--profile", "load", "down", "--volumes", "--timeout", "5")
@@ -178,17 +197,22 @@ class Stack:
             if what == "wait":
                 time.sleep(int(how))
                 continue
-            if what == "deploy":
+            begin = time.time()
+            if what == "release":
+                self.release(how)
+            elif what == "deploy":
                 self.run("run", "--detach", "--no-deps", "--name", NEW_VERSION, "--env", how, "api")
             else:
                 faults[what] = {"enabled": True, **json.loads(how or "{}")}
                 self.file.write_text(json.dumps(faults))
-            done.append((time.time(), step))
+            done.append((begin if what == "release" else time.time(), step))
         return done
 
     def take_back(self):
         self.file.write_text("{}")
         subprocess.run(["docker", "rm", "--force", NEW_VERSION], check=False, capture_output=True)
+        if self.env.get("DISHPATCH_API_TAG", "local") != "local":
+            self.release("local")
 
 
 def play(stack, steps, seconds):
@@ -201,7 +225,8 @@ def play(stack, steps, seconds):
         before = watch(seconds[0])
         change = time.time()
         done = stack.steps(steps)
-        during = watch(max(int(change + seconds[1] - time.time()), EVERY), before.looks[-1])
+        released = any(step.startswith("release:") for step in steps)  # a new process counts from 0 again
+        during = watch(max(int(change + seconds[1] - time.time()), EVERY), *([] if released else before.looks[-1:]))
         back = time.time()
         stack.take_back()
         after = watch(seconds[2])
@@ -217,6 +242,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("steps", nargs="+")
     parser.add_argument("--dish", default="", help="one order in five is for this dish")
+    parser.add_argument("--old-orders", type=int, default=0, help="so many delivered orders from the last two months")
     parser.add_argument("--seconds", nargs=3, type=int, help="30 60 45, or 90 210 90 with --alerts")
     parser.add_argument("--alerts", action="store_true")
     parser.add_argument("--profile", default="steady")
@@ -225,6 +251,8 @@ def main():
 
     stack = Stack(args.alerts, (sum(seconds) + 25) / 60, profile=args.profile, favourite_dish=args.dish)
     stack.up()
+    if args.old_orders:
+        stack.old_orders(args.old_orders)
     run = play(stack, args.steps, seconds)
     alerts = list(fired(run["begin"], run["end"], run["change"])) if args.alerts else []
 

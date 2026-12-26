@@ -991,3 +991,34 @@ The name says what matters for whoever reads it: this comes from outside. The pl
 Only if it read the text. About 8 of 10,000 lines have it, and an AI that looked at a sample may not have met it.
 
 </details>
+
+## B7: a bad release
+
+1. Every query of the new release takes some milliseconds. Why is the restaurant list slow?
+
+<details>
+<summary>Answer</summary>
+
+It makes about 100 of them, one after the other. This is called N+1: one query for the list, and one more for each entry.
+
+**The trap:** a list of the slowest queries does not show it. The number of spans in one trace does.
+
+</details>
+
+2. All tests of this release would be green. Why?
+
+<details>
+<summary>Answer</summary>
+
+The answer is right, only slow, and a test's database is almost empty. With 87 dishes and no orders the list needs 54 milliseconds instead of 3, and nobody feels that. A test could count the queries of one request.
+
+</details>
+
+3. Why is the rollback safe here, and when would it not be?
+
+<details>
+<summary>Answer</summary>
+
+The release does not change the tables. If it had removed a column, or had written data in a new form, the old version could not work with them any more.
+
+</details>

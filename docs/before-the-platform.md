@@ -39,6 +39,12 @@ without AWS.
 
 "Reads" is `ReceiveMessage`, `DeleteMessage`, `ChangeMessageVisibility` and `GetQueueAttributes`; "writes" is `SendMessage`.
 
+## Releases
+
+- `scripts/build-images.sh` makes the images of the running version. `scripts/build-release.sh 0.2.0` makes one more, of a release that is **bad on purpose** ([`apps/releases`](../apps/releases/README.md)). Push it
+  with its version as the tag, and roll it out with a commit that changes the tag: this deploy has to be in the change feed.
+- It is slow only when the database has tens of thousands of orders. Let the load run for some days first, or use `scripts/old-orders.sql` once.
+
 ## CloudFront and the Envoy gateway
 
 - `/api/*` to the API, everything else to S3, with `index.html` for paths that are not files. Caching: [frontend](../apps/frontend/README.md).
@@ -93,6 +99,7 @@ The first ones are SLOs as code: [`apps/catalog`](../apps/catalog/README.md), wi
   stay in the feed: they are what the question "what changed?" is tested with
 - `docs/incidents/`, with `truth.json`
 - `dataset/`, with the split and the ranges in `scenarios.json`
+- `apps/releases/`, which says what is wrong with each bad release
 - the source of the payment provider, if the AI may read code at all: the injected texts are in it
 
 The traces and the stack traces are safe: the slow query shows the text of a real one, and no type or method with "fault" in its name is in them.

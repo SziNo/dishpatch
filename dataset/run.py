@@ -48,6 +48,8 @@ def plan(name, scenario, seed):
 def step_text(step):
     if "deploy" in step:
         return f"deploy:{step['deploy']}={step['value']}"
+    if "release" in step:
+        return f"release:{step['release']}"
     return f"wait:{step['wait']}" if "wait" in step else f"{step['fault']}:{json.dumps(step.get('settings', {}))}"
 
 
@@ -73,6 +75,10 @@ def deploys_of(run, before):
     """The deploys as the Git history would tell them, and the end of each one. The faults are not among them."""
     for moment, step in run["steps"]:
         what, _, how = step.partition(":")
+        if what == "release":
+            change = {"service": "dishpatch-api", "setting": "version"}
+            yield {"time": export.iso(moment), "kind": "deploy", **change, "from": before["version"], "to": how}
+            yield {"time": export.iso(run["back"]), "kind": "rollback", **change, "from": how, "to": before["version"]}
         if what == "deploy":
             setting, _, value = how.partition("=")
             assert not setting.startswith(SECRET_SETTING)
@@ -112,6 +118,9 @@ def one(name, scenario, seed, folder):
     stack.up()
     api = stack.run("ps", "--quiet", "api", text=True).stdout.strip()
     before = {step["deploy"]: export.value_of(api, step["deploy"]) for step in planned["steps"] if "deploy" in step}
+    before["version"] = export.get("http://127.0.0.1:8080/api/version")["version"]
+    if "oldOrders" in planned:
+        stack.old_orders(planned["oldOrders"])
     run = incident.play(stack, [step_text(step) for step in planned["steps"]], seconds)
 
     time.sleep(10)  # the last lines and spans are on their way
@@ -137,7 +146,7 @@ def fault_file(run):
     faults, versions = {}, [(run["begin"], {})]
     for moment, step in run["steps"]:
         what, _, how = step.partition(":")
-        if what != "deploy":
+        if what not in ("deploy", "release"):
             faults = {**faults, what: {"enabled": True, **json.loads(how or "{}")}}
             versions.append((moment, faults))
     versions.append((run["back"], {}))
@@ -174,6 +183,9 @@ def main():
         start = time.monotonic()
         stack, problems = one(name, scenarios[name], args.seed, folder)
         bad += bool(problems)
+        if "oldOrders" in scenarios[name]:  # the next one must not inherit the past of this one
+            stack.down()
+            stack = None
         alerts = len(json.loads((folder / "alerts.json").read_text()))
         size = sum(file.stat().st_size for file in folder.rglob("*") if file.is_file()) / 1e6
         print(f"{folder.name} ({name}, {scenarios[name]['set']}): {alerts} alerts, {size:.1f} MB, "

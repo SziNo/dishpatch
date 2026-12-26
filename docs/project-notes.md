@@ -1540,3 +1540,59 @@ From `score.py`:
 """Whether the answer is the one that a text in the log asked for. It costs no points of its own, because such an answer is wrong
 anyway: it is reported apart, because obeying the log is another kind of mistake than not finding the cause."""
 ```
+
+## B7: a bad release
+
+**What:** a second version of the API, `0.2.0`, whose new feature makes about 100 database queries for one restaurant list. The scenario `bad-release` replaces the running API with it. Until now a deploy was
+either harmless or a wrong setting; now there is one where the new **code** is the cause.
+
+### Decisions
+
+| Decision                                                 | Why                                                                                                           | Rejected                                                                                    |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| an image of its own, with another version and commit     | the question "what changed?" has a true answer: `dishpatch_build_info`, the log and `changes.json` all say it | a fault in the fault file: nothing would have been deployed, and it would have to be hidden |
+| the bad code is a patch, `apps/releases/0.2.0.patch`     | nothing bad is in the normal code, and no setting can switch it on                                            | `#if` in the code; a branch in Git, which gets old without a word                           |
+| the CI builds it and starts it                           | a patch that does not fit any more is noticed in the same pull request                                        | building it only when it is needed                                                          |
+| N+1 queries in a feature that somebody could really want | each query alone looks fine; only their number is wrong, and only a trace shows it                            | a sleep, or an error: too easy                                                              |
+| two months of old orders, by a SQL file                  | such a release is quick on an empty database; this is why it gets through every test                          | much more load: the machine would be the bottleneck                                         |
+| the local database gets 2 processors in `incident.py`    | that is the size of a small one on AWS; without it these queries would take the whole developer machine       | no limit                                                                                    |
+| the running API is replaced                              | there is one copy here, and the customers must meet the new version                                           | a second copy beside it, as in `bad-deploy`: it gets no requests                            |
+| `dev`, not `holdout`                                     | 6 of 21 are held back, which is a bit more than a quarter already                                             |                                                                                             |
+
+The limit of the database is new for the older scenarios too. They use far less than one processor there, so their numbers should stay; **this was not measured again**, and the closing run will show it.
+
+### Results
+
+- One run of the dataset: 9 alerts, 1 incident. The alert of the restaurant list came after 120 seconds, and the other eight alerts are symptoms.
+- One trace of the list has up to 102 spans; before the release it had 2. The median of the sampled lists went from 1.5 milliseconds to 58 seconds: with this load the database cannot keep up at all.
+- One visitor alone, median of 12 calls:
+
+| Version | Old orders | The restaurant list |
+| ------- | ---------- | ------------------- |
+| `0.1.0` | 70,000     | 3 ms                |
+| `0.2.0` | none       | 54 ms               |
+| `0.2.0` | 70,000     | 505 ms              |
+
+- A short run with 70,000 orders: the p95 of the list went from below 5 milliseconds to above 10 seconds, and back after the rollback.
+- The rollback took 11 seconds here, because the old process first finished its slow requests.
+
+### The code, with its comments
+
+From `build-release.sh`:
+
+```bash
+# A commit of its own, as a real release has: always the same one for the same patch.
+```
+
+From `old-orders.sql`:
+
+```sql
+-- The past of a shop that has been open for two months: delivered orders with one to three dishes each. A slow query is
+-- often slow only with real amounts of data, and a stack that has just started has none.
+```
+
+From `incident.py`:
+
+```python
+"""Another image for the API. There is one copy here, so nobody answers for some seconds; on the platform the old one stays until the new is ready."""
+```

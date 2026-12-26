@@ -82,7 +82,9 @@ jobs:
       - name: Build the images
         env:
           GIT_COMMIT: ${{ github.sha }}
-        run: '"$RUNNER_TEMP/apps/scripts/build-images.sh" "${GIT_COMMIT::7}" "$HOME/.nuget/packages"'
+        run: |
+          "$RUNNER_TEMP/apps/scripts/build-images.sh" "${GIT_COMMIT::7}" "$HOME/.nuget/packages"
+          "$RUNNER_TEMP/apps/scripts/build-release.sh" 0.2.0 "$HOME/.nuget/packages"
       - name: Smoke tests
         env:
           GIT_COMMIT: ${{ github.sha }}

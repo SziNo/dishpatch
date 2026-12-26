@@ -83,7 +83,7 @@ def score_alerts(said, true):
 
 def score_changes(said, deploys, truth):
     """Each deploy must be judged. It is the cause when a cause of the truth is a deploy."""
-    guilty = {step["deploy"] for step in truth["plan"]["steps"] if "deploy" in step and "cause" in step}
+    guilty = {step.get("deploy", "version") for step in truth["plan"]["steps"] if ("deploy" in step or "release" in step) and "cause" in step}
     given = {one["time"]: one["isCause"] for one in said}
     return sum(given.get(deploy["time"]) == (deploy["setting"] in guilty) for deploy in deploys) / len(deploys)
 

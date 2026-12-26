@@ -4,3 +4,6 @@
 *.ico binary
 *.woff2 binary
 *.cmd text eol=crlf
+
+# In a patch, a space at the end of a line is an empty line of the code.
+*.patch -whitespace
