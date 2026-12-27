@@ -254,3 +254,10 @@ wrong.
 
 - **Decided by Szino:** a role of its own for the report. I had asked, and used the API's until then.
 - **Done alone:** the rights on single columns, and no limit of connections.
+
+## The closing run
+
+- **Done alone:** the seed, the folder, and the repair of three wrong labels in the truth after the run.
+- **Went wrong:** the first start failed at once, because `run.py` could not be executed, and I looked only four minutes later. My estimate of three hours was too low.
+- **Corrected:** the wrong labels had been in the catalog since `run.py` began to look at routes and queues (B4). I had not run these three scenarios with it since.
+- **Unsure:** whether two alerts fewer in `slow-list-empty-pool` come from the database's limit or from chance.

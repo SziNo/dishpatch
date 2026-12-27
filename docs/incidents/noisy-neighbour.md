@@ -40,6 +40,15 @@ The database spans in the traces of one run of the dataset (`dataset/run.py --se
 | `dishpatch-dispatch-worker` | 0.5 / 1.5 | 53 / 196    | 0.5 / 1.9 |
 | a whole `POST /api/orders/` | 148 / 225 | 1303 / 1892 | 159 / 197 |
 
+**Again in the closing run**, the same plan, now with the report's own database role: the same one alert, after 79 s.
+
+|                             | before    | during      | after     |
+| --------------------------- | --------- | ----------- | --------- |
+| `dishpatch-api`             | 0.4 / 0.9 | 3.9 / 103   | 0.4 / 1.0 |
+| `dishpatch-kitchen-worker`  | 0.4 / 2.2 | 96 / 387    | 0.4 / 2.6 |
+| `dishpatch-dispatch-worker` | 0.4 / 1.0 | 8.9 / 196   | 0.4 / 1.1 |
+| a whole `POST /api/orders/` | 129 / 187 | 1199 / 1603 | 130 / 246 |
+
 The traces are a sample that prefers slow requests, so "during" looks a little worse than it was for everybody.
 
 A short run (`report:20 --old-orders 90000 --seconds 20 60 20`): at most 3 of the API's 20 connections in use, its processor use 0.19 before and 0.13 during the report.

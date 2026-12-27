@@ -18,10 +18,10 @@
 
 **2 alerts from 1 service, 1 incident.**
 
-| Alert             | Service                    | How many | Where | First after | Cause or symptom |
-| ----------------- | -------------------------- | -------- | ----- | ----------- | ---------------- |
-| `QueueBacklog`    | `dishpatch-kitchen-worker` | 1        |       | 90 s        | **cause**        |
-| `OrdersStartLate` | `dishpatch-kitchen-worker` | 1        |       | 110 s       | symptom          |
+| Alert             | Service                    | How many | Where     | First after | Cause or symptom |
+| ----------------- | -------------------------- | -------- | --------- | ----------- | ---------------- |
+| `QueueBacklog`    | `dishpatch-kitchen-worker` | 1        | `kitchen` | 90 s        | **cause**        |
+| `OrdersStartLate` | `dishpatch-kitchen-worker` | 1        |           | 110 s       | symptom          |
 
 ## Measured
 

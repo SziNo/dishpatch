@@ -10,7 +10,7 @@ programs that make it, and one small [sample](sample/).
 
 ```bash
 apps/scripts/build-images.sh && apps/scripts/build-release.sh 0.2.0
-dataset/run.py --seed 1                              # every scenario, about three hours
+dataset/run.py --seed 1                              # every scenario, about four and a half hours
 dataset/run.py --seed 1 slow-kitchen two-faults      # only these
 ```
 

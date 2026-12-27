@@ -4,6 +4,7 @@
 import copy
 import json
 import pathlib
+import re
 import sys
 import unittest
 
@@ -110,6 +111,15 @@ class Score(unittest.TestCase):
         del broken["alerts"]
         self.assertEqual(["diagnosis.alerts is missing", "diagnosis.confidence is out of its range", "diagnosis.causes[0].service is none of the allowed values"],
                          score.faulty(broken, score.SCHEMA))
+
+    def test_the_catalog_says_where_a_cause_is_seen(self):
+        """run.py finds the alert that is the cause by its route or queue. Without "where" it would call it a symptom."""
+        rules = (HERE.parent / "apps/alerts/rules.yaml").read_text().split("- alert: ")[1:]
+        with_place = {rule.split()[0] for rule in rules if re.search(r"by \([^)]*(http_route|queue)\b", rule)}
+        self.assertIn("QueueBacklog", with_place)
+        catalog = json.loads((HERE.parent / "docs/incidents/truth.json").read_text())
+        self.assertEqual([], [f"{name}: {alert['alert']}" for name, known in catalog.items() for alert in known["alerts"]
+                              if alert["role"] == "cause" and alert["alert"] in with_place and not alert.get("where")])
 
 
 if __name__ == "__main__":
