@@ -49,6 +49,9 @@ internal sealed partial class QueueConsumer(
 
     private readonly QueueInfo _queue = settings.Consumes;
 
+    /// <summary>Receives of this process that SQS could just now be giving a message to.</summary>
+    private int _asking;
+
     protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
         Task.WhenAll(Enumerable.Range(0, Receivers).Select(_ => Run(stoppingToken)));
 
@@ -68,16 +71,8 @@ internal sealed partial class QueueConsumer(
                     continue;
                 }
 
-                var response = await sqs.ReceiveMessageAsync(
-                    new ReceiveMessageRequest(_queue.Url)
-                    {
-                        MaxNumberOfMessages = 10,
-                        WaitTimeSeconds = WaitSeconds,
-                        MessageAttributeNames = ["All"],
-                        MessageSystemAttributeNames = ["ApproximateReceiveCount", "SentTimestamp"],
-                    },
-                    giveUp.Token);
-                await Task.WhenAll((response.Messages ?? []).Select(message => Process(message, stopping)));
+                var messages = await Receive(stopping, giveUp.Token);
+                await Task.WhenAll(messages.Select(message => Process(message, stopping)));
             }
             catch (OperationCanceledException) when (stopping.IsCancellationRequested)
             {
@@ -90,6 +85,42 @@ internal sealed partial class QueueConsumer(
                 NotReceived(logger, exception, _queue.Name);
                 await Task.Delay(TimeSpan.FromSeconds(2), stopping).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             }
+        }
+    }
+
+    private async Task<List<Message>> Receive(CancellationToken stopping, CancellationToken giveUp)
+    {
+        Interlocked.Increment(ref _asking);
+        try
+        {
+            // After the line above, so that no receive can begin once NobodyAsks has seen none.
+            stopping.ThrowIfCancellationRequested();
+            var response = await sqs.ReceiveMessageAsync(
+                new ReceiveMessageRequest(_queue.Url)
+                {
+                    MaxNumberOfMessages = 10,
+                    WaitTimeSeconds = WaitSeconds,
+                    MessageAttributeNames = ["All"],
+                    MessageSystemAttributeNames = ["ApproximateReceiveCount", "SentTimestamp"],
+                },
+                giveUp);
+            return response.Messages ?? [];
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _asking);
+        }
+    }
+
+    /// <summary>
+    /// For a service that stops: waits for its last receives, five seconds at most. A message that is given back while one of them is
+    /// open comes straight back to this process, which cannot handle it, and one of its five tries is lost. The message stays hidden meanwhile.
+    /// </summary>
+    private async Task NobodyAsks()
+    {
+        while (Volatile.Read(ref _asking) > 0)
+        {
+            await Task.Delay(50);
         }
     }
 
@@ -121,10 +152,14 @@ internal sealed partial class QueueConsumer(
         {
             span.SetStatus(ActivityStatusCode.Error);
             NotHandled(logger, problem, message.MessageId, type, _queue.Name, attempt);
-            // A service that stops gives it to another copy at once.
-            await HideFor(message, stopping.IsCancellationRequested && IsWorthKeeping(problem)
-                ? 0
-                : (int)Math.Min(settings.RetrySeconds * Math.Pow(2, attempt - 1), 600));
+            var wait = (int)Math.Min(settings.RetrySeconds * Math.Pow(2, attempt - 1), 600);
+            if (stopping.IsCancellationRequested && IsWorthKeeping(problem))
+            {
+                await NobodyAsks();
+                wait = 0; // for another copy, at once
+            }
+
+            await HideFor(message, wait);
         }
     }
 

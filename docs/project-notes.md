@@ -1678,3 +1678,59 @@ There is almost none: only the check learned about the folder. From `check-incid
 ```python
 # docs/incidents/platform/ has the scenarios that only the platform can run: the same for its files and its truth.json.
 ```
+
+## Repairs after Part B: two red tests on `main`
+
+After #29 the CI on `main` was red with two tests, and green when it ran again. Repeating them on a small part of a processor (four runs each) showed nothing. So the order of events was forced instead.
+
+### A stopping worker took back what it gave back
+
+**The failure:** `A_message_is_not_kept_for_ever_and_a_stop_gives_it_back`: "0 of 1 messages came from dispatch".
+
+**The cause, a real mistake in the consumer:** each worker has two receivers. While the database is away, the first one keeps its message; the second one can still have a receive open, for up to five seconds. On
+SIGTERM the first one made the message visible at once, and the second one, of the same stopping process, got it. It could not handle it either, and gave it back too. So one stop cost two of the five tries.
+
+**The proof:** `OpenReceives` stands between the worker and the real emulator and keeps every receive open until it brings a message, or until four seconds after the stop. The lucky moment happens every time then.
+
+| Three stops while the database is locked | tries for each stop | dead letters                                     |
+| ---------------------------------------- | ------------------- | ------------------------------------------------ |
+| before the repair                        | 2, 2, 1             | **1: a good order was lost to the dead letters** |
+| after it                                 | 1, 1, 1             | 0, and the order is cooked                       |
+
+**The repair:** a stopping consumer waits until none of its own receives is open, and gives the message back then. The message stays hidden meanwhile. The stop does not get longer: it had to wait for these receives before, too.
+
+| Rejected                                    | Why                                                                                  |
+| ------------------------------------------- | ------------------------------------------------------------------------------------ |
+| cancelling the open receive on SIGTERM      | SQS could just be giving a message to it, which nobody would see for 30 seconds (A5) |
+| giving it back with a delay of five seconds | every order would wait longer at each rollout, and it is still a guess about time    |
+| more than five tries                        | it hides the mistake, and a bad message would disturb for longer                     |
+| one receiver only                           | half the speed                                                                       |
+
+**What stays:** every stop still costs one try, because SQS counts each time it gives a message out. Five stops in a row while the database is away would still make a dead letter.
+
+### The smoke test looked at an old page
+
+**The failure:** "the second menu comes from Valkey, over TLS".
+
+**The cause is the test.** The exporter of `/metrics` keeps its last answer for 300 milliseconds (its default). In the red run 277 milliseconds were between the check "`/metrics` answers 200" and the look at the cache's
+metric, so the page was from before the menus. My first idea, a connection to Valkey that was not ready yet, was **wrong**: the first menu would have waited for up to 500 milliseconds then, and it came after 26.
+
+**The proof:** page, menu, page without a pause: the hit is missing, three times out of three. Half a second later it is there.
+
+**The repair:** the test looks up to five times, 200 milliseconds apart. The API stays as it is: Prometheus reads it every five seconds or less often.
+
+### The code, with its comments
+
+From `QueueConsumer.cs`:
+
+```csharp
+// After the line above, so that no receive can begin once NobodyAsks has seen none.
+stopping.ThrowIfCancellationRequested();
+```
+
+From `OpenReceives.cs`:
+
+```csharp
+/// Stands between a service and the real SQS emulator, and forces one order of events: every receive stays open until it brings
+/// a message, or until four seconds after the stop of the service.
+```

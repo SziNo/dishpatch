@@ -151,7 +151,8 @@ For the question "what changed?" each service says at its start which version it
 - **Readiness:** a copy whose `/readyz` fails takes no messages, and goes on when it is ready again. It looks once a second. A receive that is
   already running (5 seconds at most) is not cut off, so a few messages can still fail in the first moments of an outage.
 - **The trace** goes along in the attribute `traceparent`, through the outbox too, so one order is one trace.
-- **SIGTERM:** the running receive ends by itself (5 seconds at most), and what it brought is handled.
+- **SIGTERM:** the running receive ends by itself (5 seconds at most), and what it brought is handled. What cannot be handled, because a dependency is away, goes back to SQS for another
+  copy, but only after the last receive of this process has ended: otherwise it would take the message again itself. So a stop costs a message one of its five tries.
 
 A queue needs a visibility timeout of 30 seconds and a redrive policy with `maxReceiveCount` 5. The local ones are in
 [`queues/elasticmq.conf`](../queues/elasticmq.conf).
