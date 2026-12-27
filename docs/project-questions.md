@@ -1124,3 +1124,23 @@ Anybody who is asking at this moment, **also the same process**: its second rece
 The page is up to 300 milliseconds old. For Prometheus this does not matter; for a test that looks right after the request it does.
 
 </details>
+
+## The fifth database role
+
+1. The report only ran `SELECT`, in read-only transactions. Why does it need a role of its own?
+
+<details>
+<summary>Answer</summary>
+
+With the role of the API it could read every address, and one mistake in its settings would let it write. And in the database its connections looked like the API's; now everybody sees who keeps the database busy.
+
+</details>
+
+2. Why does the role have no limit of connections, although that would be good practice?
+
+<details>
+<summary>Answer</summary>
+
+It is the repair of the scenario `noisy-neighbour`. Dishpatch is made to be broken; on a real system the limit belongs there.
+
+</details>

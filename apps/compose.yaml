@@ -68,6 +68,7 @@ services:
       DISHPATCH_DB_API_PASSWORD: api-local-only
       DISHPATCH_DB_KITCHEN_PASSWORD: kitchen-local-only
       DISHPATCH_DB_DISPATCH_PASSWORD: dispatch-local-only
+      DISHPATCH_DB_REPORT_PASSWORD: report-local-only
     volumes:
       - ./db/setup.sql:/setup.sql:ro
     entrypoint: [psql, --quiet, --file=/setup.sql]
@@ -104,7 +105,7 @@ services:
     image: dishpatch-api:local
     environment:
       <<: *database
-      DISHPATCH_DB_PASSWORD: api-local-only
+      DISHPATCH_DB_PASSWORD: report-local-only
       DISHPATCH_REPORT_DAYS: ${DISHPATCH_REPORT_DAYS:-30}
       DISHPATCH_REPORT_READERS: ${DISHPATCH_REPORT_READERS:-2}
     command: [sales-report]

@@ -40,7 +40,7 @@ internal static partial class SalesReport
         var logger = loggers.CreateLogger("Dishpatch.Report");
 
         var reader = new SettingsReader(new ConfigurationBuilder().AddEnvironmentVariables().Build());
-        var database = DatabaseSettings.Read(reader, DatabaseRoles.Api, "DISHPATCH_DB_PASSWORD");
+        var database = DatabaseSettings.Read(reader, DatabaseRoles.Report, "DISHPATCH_DB_PASSWORD");
         var days = reader.WholeNumber("DISHPATCH_REPORT_DAYS", 30, 1, 366);
         var readers = reader.WholeNumber("DISHPATCH_REPORT_READERS", 2, 1, 50);
         reader.ThrowIfInvalid();
@@ -55,7 +55,7 @@ internal static partial class SalesReport
 
         var connection = new NpgsqlConnectionStringBuilder((database with { MaxPoolSize = readers }).ConnectionString(ServiceName))
         {
-            Options = "-c default_transaction_read_only=on", // the role could write, the report must not
+            Options = "-c default_transaction_read_only=on", // the role has no right to write either
         };
         try
         {

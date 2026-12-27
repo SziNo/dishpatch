@@ -5,7 +5,7 @@ namespace Dishpatch.Api.Tests;
 /// <summary>db/setup.sql, run by an administrator with only CREATEROLE, as on RDS.</summary>
 public sealed class SetupSqlTests
 {
-    private static readonly string[] s_roles = ["dishpatch_owner", "dishpatch_api", "dishpatch_kitchen", "dishpatch_dispatch"];
+    private static readonly string[] s_roles = ["dishpatch_owner", "dishpatch_api", "dishpatch_kitchen", "dishpatch_dispatch", "dishpatch_report"];
 
     private const string RolesAndSchemas =
         """
@@ -61,11 +61,11 @@ public sealed class SetupSqlTests
     {
         await using var database = await TestDatabase.Start(Cancel);
 
-        foreach (var variable in new[] { "OWNER", "API", "KITCHEN", "DISPATCH" })
+        foreach (var variable in new[] { "OWNER", "API", "KITCHEN", "DISPATCH", "REPORT" })
         {
             var result = await database.RunSetup(Cancel, leaveOut: $"DISHPATCH_DB_{variable}_PASSWORD");
             Assert.NotEqual(0, result.ExitCode);
-            Assert.Contains("set all four", result.Stderr, StringComparison.Ordinal);
+            Assert.Contains("set all five", result.Stderr, StringComparison.Ordinal);
         }
 
         Assert.Equal(["0"], await AsAdmin(
