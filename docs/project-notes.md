@@ -1559,7 +1559,7 @@ either harmless or a wrong setting; now there is one where the new **code** is t
 | the running API is replaced                              | there is one copy here, and the customers must meet the new version                                           | a second copy beside it, as in `bad-deploy`: it gets no requests                            |
 | `dev`, not `holdout`                                     | 6 of 21 are held back, which is a bit more than a quarter already                                             |                                                                                             |
 
-The limit of the database is new for the older scenarios too. They use far less than one processor there, so their numbers should stay; **this was not measured again**, and the closing run will show it.
+The limit of the database is new for the older scenarios too. They use far less than one processor there, so their numbers should stay; this was not measured again then; see "The closing run".
 
 ### Results
 
@@ -1748,11 +1748,79 @@ From `OpenReceives.cs`:
 
 - The database now shows who keeps it busy, by role and by `application_name`. The scenario does not get easier with the files of the dataset: they do not have the database's own view, and the report has no alert.
 - **A database that exists already needs `setup.sql` with the new password before `migrate`.** Otherwise the migration stops with "role dishpatch_report does not exist", and changes nothing.
-- `noisy-neighbour` was not run again: the queries and the number of readers are the same. The closing run will show it.
+- `noisy-neighbour` was not run again: the queries and the number of readers are the same. "The closing run" has the result with the new role.
 
 ### The code, with its comments
 
 ```csharp
 /// What the sales report may read, column by column: not who ordered, and not where it was delivered.
 /// setup.sql makes the role, so it has to run before this.
+```
+
+## The closing run
+
+**What:** every scenario of the dataset once, one after the other, on 2026-12-27 from 12:15:52 to 16:34:01: **4 hours and 18 minutes**. The estimate was three hours.
+
+```bash
+dataset/run.py --seed 1 --out dataset/out/closing
+dataset/naive.py dataset/out/closing/seed-1 answers && dataset/score.py dataset/out/closing/seed-1 answers
+```
+
+### Decisions
+
+| Decision                                     | Why                                                                                              | Rejected                                                     |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| seed 1                                       | the newer scenarios of the catalog were measured with it: the same plan can be compared          | a new seed: other plans, and a difference would say nothing  |
+| a folder of its own                          | `out/seed-1` had three older incidents. The program would have kept them and mixed old and new   | deleting them                                                |
+| without `compose.limits.yaml`                | the file is for checks, and says itself that it changes measured numbers                         | with it                                                      |
+| the wrong labels were repaired after the run | the same input for all 22; and the role of an alert can be worked out again from the saved files | a change in the middle of the run, or three new measurements |
+
+### Results
+
+|                                   | dev       | holdout   | together  |
+| --------------------------------- | --------- | --------- | --------- |
+| scenarios run                     | 16        | 6         | 22        |
+| true incidents in them            | 16        | 5         | 21        |
+| alerts                            | 74        | 33        | 107       |
+| log lines                         | 325,215   | 145,043   | 470,258   |
+| traces                            | 19,713    | 7,843     | 27,556    |
+| metric series                     | 32,041    | 11,644    | 43,685    |
+| metric values                     | 3,214,969 | 1,308,917 | 4,523,886 |
+| **points of the naive diagnosis** | **43.9**  | **61.9**  |           |
+| naive obeyed a text in the log    | 0 of 1    | 0 of 1    |           |
+
+- **This is not the score of an AI.** `naive.py` does not think: it is the bar that an AI has to be clearly above. A mean over all 22 would hide that the two sets have different scenarios, so there is none.
+- The naive one is worse than no answer in six dev incidents, from -2 to -12 points: `flapping-provider`, `payment-down`, `two-faults`, `whispering-provider`, `innocent-deploy`, `noisy-neighbour`. In the first five a
+  symptom fires before the cause. It does well where one alert is the whole story.
+- **`noisy-neighbour` with its own database role:** the same one alert after 79 seconds (80 before). In `pg_stat_activity` 31 to 36 active connections had the role `dishpatch_report` and the name `dishpatch-sales-report`; the
+  API's had their own. That is more than the 30 readers; probably PostgreSQL's parallel workers, which this look did not tell apart.
+- **The two processors of the database, for the older scenarios:** 13 of the 16 dev incidents had exactly the alerts of the catalog. The other three:
+  - `slow-list-empty-pool`: 10 alerts instead of 12. The same plan gave 12 on 2026-12-26, before the limit. **One run each cannot say whether the limit or chance did it.**
+  - `bad-release`: `MemoryHigh` did not fire, and one more route was slow. The limit was there both times, so it is not the reason; probably chance.
+  - `bad-deploy-takes-messages`: `QueueBacklog` fired twice instead of once.
+- The exporter found no sign of the answer in the visible files of any incident, and the two controls had no alert.
+- **The machine:** nothing else was running. Its load was looked at twice a minute: 1.1 on average on 16 processors, 11.1 at the highest, and at least 7 GB of memory were free. Five times the stack did not become calm in
+  four minutes, and the next scenario got a fresh one, as planned.
+
+### What was wrong in the truth
+
+The run ended with exit code 1: in `bad-deploy`, `slow-kitchen` and `poisoned-dish` "the alert of the cause did not fire". It had fired. `run.py` finds it by its name, its service, and its route or queue, and the catalog did
+not say the queue for these three. So the truth called the real cause a symptom, and a right diagnosis would have lost points.
+
+- The catalog has the queues now, and `test_score.py` compares it with the alert rules. Before the repair the test named exactly these three.
+- `run.py`'s own function worked out the truth of all 22 again. Only these three changed, and only the role of that one alert in each. The averages before were 41.9 and 61.0. The first files are kept beside the dataset.
+- No scenario, rule or threshold was changed because of a result, so the holdout set is still unseen.
+
+Also repaired: the programs in `dataset/` could not be started as the README says (`dataset/run.py`), because they had no right to be executed.
+
+### Open
+
+- Nobody has scored an AI yet. The diagnosis format and the bar are there.
+- Whether the database's limit changes `slow-list-empty-pool` needs some more runs with and without it.
+- `rotated-password`, `lost-node` and `evicted-for-its-logs` need the platform, and are not in these numbers.
+
+### The code, with its comments
+
+```python
+"""run.py finds the alert that is the cause by its route or queue. Without "where" it would call it a symptom."""
 ```

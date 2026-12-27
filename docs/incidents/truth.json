@@ -70,6 +70,7 @@
         "alert": "QueueReaderPaused",
         "service": "dishpatch-api",
         "count": 1,
+        "where": ["status"],
         "firstSeconds": 45,
         "role": "cause"
       }
@@ -136,6 +137,7 @@
         "alert": "QueueBacklog",
         "service": "dishpatch-kitchen-worker",
         "count": 1,
+        "where": ["kitchen"],
         "firstSeconds": 90,
         "role": "cause"
       },
@@ -165,6 +167,7 @@
         "alert": "MessagesFailing",
         "service": "dishpatch-kitchen-worker",
         "count": 1,
+        "where": ["kitchen"],
         "firstSeconds": 90,
         "role": "cause"
       },

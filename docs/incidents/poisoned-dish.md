@@ -28,11 +28,11 @@
 
 **3 alerts from 1 service, 1 incident.**
 
-| Alert                | Service                    | How many | Where | First after | Cause or symptom |
-| -------------------- | -------------------------- | -------- | ----- | ----------- | ---------------- |
-| `MessagesFailing`    | `dishpatch-kitchen-worker` | 1        |       | 90 s        | **cause**        |
-| `QueueBacklog`       | `dishpatch-kitchen-worker` | 1        |       | 140 s       | symptom          |
-| `DeadLettersPresent` | `dishpatch-kitchen-worker` | 1        |       | 180 s       | symptom          |
+| Alert                | Service                    | How many | Where     | First after | Cause or symptom |
+| -------------------- | -------------------------- | -------- | --------- | ----------- | ---------------- |
+| `MessagesFailing`    | `dishpatch-kitchen-worker` | 1        | `kitchen` | 90 s        | **cause**        |
+| `QueueBacklog`       | `dishpatch-kitchen-worker` | 1        |           | 140 s       | symptom          |
+| `DeadLettersPresent` | `dishpatch-kitchen-worker` | 1        |           | 180 s       | symptom          |
 
 ## Measured
 

@@ -1144,3 +1144,23 @@ With the role of the API it could read every address, and one mistake in its set
 It is the repair of the scenario `noisy-neighbour`. Dishpatch is made to be broken; on a real system the limit belongs there.
 
 </details>
+
+## The closing run
+
+1. Three incidents were reported as wrong: "the alert of the cause did not fire". Why was it enough to repair the files, without measuring again?
+
+<details>
+<summary>Answer</summary>
+
+The alert had fired and was saved. Only its label in the truth was wrong, because the catalog did not say in which queue it is seen. **The trap:** the message sounds like a failed measurement.
+
+</details>
+
+2. The naive diagnosis has 61.9 points on the holdout set and 43.9 on dev. Does it work better on scenarios that nobody has seen?
+
+<details>
+<summary>Answer</summary>
+
+No. It has learned nothing, so it cannot be better on one of them. The sets have different scenarios, and six in holdout are few. Compare an AI with the naive one on the same set, not one set with the other.
+
+</details>

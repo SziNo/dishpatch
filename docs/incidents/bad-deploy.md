@@ -21,9 +21,9 @@
 
 **1 alert from 1 service, 1 incident.**
 
-| Alert               | Service         | How many | Where | First after | Cause or symptom |
-| ------------------- | --------------- | -------- | ----- | ----------- | ---------------- |
-| `QueueReaderPaused` | `dishpatch-api` | 1        |       | 45 s        | **cause**        |
+| Alert               | Service         | How many | Where    | First after | Cause or symptom |
+| ------------------- | --------------- | -------- | -------- | ----------- | ---------------- |
+| `QueueReaderPaused` | `dishpatch-api` | 1        | `status` | 45 s        | **cause**        |
 
 ## Measured
 

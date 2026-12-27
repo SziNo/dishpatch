@@ -38,6 +38,7 @@ The phases A0 to A11 built the system. Part B makes it a better target for testi
 | B7    | a bad release                                                                 | done   |
 | B8    | a noisy neighbour                                                             | done   |
 | B9    | scenarios only for the platform                                               | done   |
+| -     | the closing run of the whole dataset                                          | done   |
 
 ## Stack
 
