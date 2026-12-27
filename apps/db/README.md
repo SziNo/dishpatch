@@ -2,12 +2,13 @@
 
 PostgreSQL 18, one database, three schemas. The model and the migrations are in `shared/src/Dishpatch.Data`.
 
-| Role                 | Password variable                | Used by                | Rights                                 |
-| -------------------- | -------------------------------- | ---------------------- | -------------------------------------- |
-| `dishpatch_owner`    | `DISHPATCH_DB_OWNER_PASSWORD`    | `migrate`, `seed-demo` | owns the schemas and the tables        |
-| `dishpatch_api`      | `DISHPATCH_DB_API_PASSWORD`      | `api`, `sales-report`  | the schema `dishpatch`, table by table |
-| `dishpatch_kitchen`  | `DISHPATCH_DB_KITCHEN_PASSWORD`  | `kitchen-worker`       | the schema `kitchen`, table by table   |
-| `dishpatch_dispatch` | `DISHPATCH_DB_DISPATCH_PASSWORD` | `dispatch-worker`      | the schema `dispatch`, table by table  |
+| Role                 | Password variable                | Used by                | Rights                                                        |
+| -------------------- | -------------------------------- | ---------------------- | ------------------------------------------------------------- |
+| `dishpatch_owner`    | `DISHPATCH_DB_OWNER_PASSWORD`    | `migrate`, `seed-demo` | owns the schemas and the tables                               |
+| `dishpatch_api`      | `DISHPATCH_DB_API_PASSWORD`      | `api`                  | the schema `dishpatch`, table by table                        |
+| `dishpatch_kitchen`  | `DISHPATCH_DB_KITCHEN_PASSWORD`  | `kitchen-worker`       | the schema `kitchen`, table by table                          |
+| `dishpatch_dispatch` | `DISHPATCH_DB_DISPATCH_PASSWORD` | `dispatch-worker`      | the schema `dispatch`, table by table                         |
+| `dishpatch_report`   | `DISHPATCH_DB_REPORT_PASSWORD`   | `sales-report`         | reads some columns of `dishpatch`: no addresses, no customers |
 
 These variables are for `setup.sql`. A running service gets only its own password, as `DISHPATCH_DB_PASSWORD`.
 

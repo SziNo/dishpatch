@@ -44,6 +44,7 @@ public sealed class TestDatabase : IAsyncDisposable
             "DISHPATCH_DB_API_PASSWORD=" + Password("dishpatch_api", generation),
             "DISHPATCH_DB_KITCHEN_PASSWORD=" + Password("dishpatch_kitchen", generation),
             "DISHPATCH_DB_DISPATCH_PASSWORD=" + Password("dishpatch_dispatch", generation),
+            "DISHPATCH_DB_REPORT_PASSWORD=" + Password("dishpatch_report", generation),
         ];
         return _container.ExecAsync(
             ["env", .. variables.Where(v => leaveOut is null || !v.StartsWith(leaveOut, StringComparison.Ordinal)),

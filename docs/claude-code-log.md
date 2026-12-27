@@ -249,3 +249,8 @@ wrong.
 - **Szino's idea:** do not repeat the test, force the order. It took one run to see what eight runs had not shown.
 - **Corrected:** my idea about the smoke test (Valkey was not connected yet) was wrong. The times in the log did not fit it, and I should have seen that the evening before.
 - **Went wrong:** this mistake in the consumer has been there since B1, and my tests of B1 had only one stop in them.
+
+## The fifth database role
+
+- **Decided by Szino:** a role of its own for the report. I had asked, and used the API's until then.
+- **Done alone:** the rights on single columns, and no limit of connections.

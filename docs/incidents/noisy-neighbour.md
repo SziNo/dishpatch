@@ -16,6 +16,7 @@
 - **Every** database span is slower, in all three services, also the simplest ones. No single query stands out.
 - The API's processor use is not higher, and its connection pool is almost empty.
 - The menus are as quick as before: they come from the cache.
+- In the database, `pg_stat_activity` shows it at once: dozens of active connections of the role `dishpatch_report`. The dataset does not have this; whoever has access to the database can look.
 - Nothing was deployed. The log has some lines of another service, `dishpatch-sales-report`: "Sales report started: ... 30 readers".
 
 ## Alerts
@@ -64,4 +65,4 @@ A short run (`report:20 --old-orders 90000 --seconds 20 60 20`): at most 3 of th
 
 ## The fix
 
-Stop the job: the spans are short again within seconds. Later: a time table, 2 readers, a read replica, or a limit of connections for the job.
+Stop the job: the spans are short again within seconds. Later: a time table, 2 readers, a read replica, or a limit of connections for its role (`ALTER ROLE dishpatch_report CONNECTION LIMIT 2`). The limit is not set on purpose: with it there would be no incident.

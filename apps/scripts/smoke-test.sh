@@ -87,7 +87,7 @@ start_database() {
     sleep 0.2
   done
   local passwords=()
-  for role in OWNER API KITCHEN DISPATCH; do passwords+=(-e "DISHPATCH_DB_${role}_PASSWORD=smoke-$role"); done
+  for role in OWNER API KITCHEN DISPATCH REPORT; do passwords+=(-e "DISHPATCH_DB_${role}_PASSWORD=smoke-$role"); done
   docker exec "${passwords[@]}" "$db" psql -q -U dishpatch_admin -d dishpatch -f /sql/setup.sql
 }
 

@@ -75,7 +75,7 @@ public sealed class CommandTests(DemoDatabase demo)
             FROM placed CROSS JOIN (VALUES ('{dishes[0]}', 1000, 3), ('{dishes[1]}', 500, 1)) AS line (dish_id, cents, quantity)
             RETURNING order_id::text
             """, Cancel);
-        var settings = database.Settings("DISHPATCH_DB_PASSWORD", "dishpatch_api");
+        var settings = database.Settings("DISHPATCH_DB_PASSWORD", "dishpatch_report");
         settings["DISHPATCH_REPORT_DAYS"] = "2";
 
         var (exitCode, output) = await ServiceProcess.Run(Repository.Api, "sales-report", settings, Cancel);

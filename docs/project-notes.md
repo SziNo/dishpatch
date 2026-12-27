@@ -46,7 +46,7 @@ Content-Security-Policy is measured in a browser in A10.
   Rejected: `prometheus-net`, a stable release, but its repository has had no push since April 2024.
 - **SQL traces: `Npgsql.OpenTelemetry`** (stable). Rejected: the EF Core instrumentation, still a beta. The Redis
   instrumentation is also a beta, but has no stable alternative: accepted, with a pinned version.
-- **Four database roles:** the owner, `api`, `kitchen` and `dispatch`. Only `api` writes the orders. A worker writes only
+- **Four database roles** (five since 2026-12-27, see "The fifth database role"): the owner, `api`, `kitchen` and `dispatch`. Only `api` writes the orders. A worker writes only
   its own tables, and its status changes go back through the status queue. The cost: four passwords and a longer setup
   SQL. Rejected: one shared role, with which a faulty worker could change any order.
 - **The setup SQL's test** (A2, also in CI): all four roles, run by an administrator with only `CREATEROLE`, twice in a
@@ -1733,4 +1733,26 @@ From `OpenReceives.cs`:
 ```csharp
 /// Stands between a service and the real SQS emulator, and forces one order of events: every receive stays open until it brings
 /// a message, or until four seconds after the stop of the service.
+```
+
+## The fifth database role
+
+**What:** the sales report has a role of its own, `dishpatch_report`. Szino decided it on 2026-12-27; before, the report used the role of the API.
+
+| Decision                        | Why                                                                                                                          | Rejected                                                      |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| rights on single columns        | the report counts dishes. It has no business with the addresses and the customers                                            | `SELECT` on the three tables                                  |
+| no limit of connections         | it would be the repair of `noisy-neighbour`, and the incident could not happen any more. On a real system it should be there | `CONNECTION LIMIT` in `setup.sql`                             |
+| the read-only transactions stay | two locks: a right that somebody grants by mistake later does no harm                                                        | only the rights                                               |
+| a migration grants the rights   | the rights belong to the tables; `setup.sql` makes only the role                                                             | everything in `setup.sql`, which runs before the tables exist |
+
+- The database now shows who keeps it busy, by role and by `application_name`. The scenario does not get easier with the files of the dataset: they do not have the database's own view, and the report has no alert.
+- **A database that exists already needs `setup.sql` with the new password before `migrate`.** Otherwise the migration stops with "role dishpatch_report does not exist", and changes nothing.
+- `noisy-neighbour` was not run again: the queries and the number of readers are the same. The closing run will show it.
+
+### The code, with its comments
+
+```csharp
+/// What the sales report may read, column by column: not who ordered, and not where it was delivered.
+/// setup.sql makes the role, so it has to run before this.
 ```

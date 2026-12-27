@@ -118,9 +118,9 @@ This replaces the "wait for my OK before every phase" and "stop after every phas
 ## Standing design rules
 
 - Nothing in `apps/` depends on a file outside it: the platform repository copies the folder unchanged.
-- **Four database roles:** the owner (migrations), `api`, `kitchen`, `dispatch`. Only `api` writes the orders; a worker
+- **Five database roles:** the owner (migrations), `api`, `kitchen`, `dispatch`, and `report`, which only reads (Szino, 2026-12-27). Only `api` writes the orders; a worker
   writes only its own tables and reports a status change through the status queue.
-- **The setup SQL** is tested with all four roles, as an administrator that has only `CREATEROLE` (not a superuser),
+- **The setup SQL** is tested with all five roles, as an administrator that has only `CREATEROLE` (not a superuser),
   run twice in a row, with a password change. The test also runs in CI (from A2).
 - Application code records metrics only through .NET's `Meter` API, so the exporter can be replaced.
 - Test metrics, security, trace propagation and faults through the real application host, not by calling a class.

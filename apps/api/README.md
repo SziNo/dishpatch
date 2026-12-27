@@ -19,7 +19,7 @@ command).
 ### The sales report
 
 For each dish and each of the last days it counts what was sold in the 7, 30 and 90 days before. It writes one log line for each dish with today's numbers, as the service
-`dishpatch-sales-report`. It signs in as `dishpatch_api`, in read-only transactions, and has no port and no metrics.
+`dishpatch-sales-report`. It signs in as `dishpatch_report`, which can read only the columns that it needs, and has no port and no metrics.
 
 | Variable                   | Default | Meaning                                          |
 | -------------------------- | ------- | ------------------------------------------------ |
