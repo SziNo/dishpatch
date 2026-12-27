@@ -185,6 +185,34 @@ public sealed class KitchenTests(DemoDatabase demo) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_stopping_worker_does_not_take_back_what_it_gives_back()
+    {
+        var order = Guid.NewGuid();
+        var tries = new List<int>();
+        await using (await demo.Database.Lock("kitchen.tickets", Cancel))
+        {
+            await _queues.Send("kitchen", "order.paid", Paid(order));
+            for (var stop = 1; stop <= 3; stop++)
+            {
+                await using var queue = await OpenReceives.Start(_queues.Url("kitchen"), Cancel);
+                var worker = await Serve(lockTimeout: true, kitchenUrl: queue.Url);
+                await Eventually.True(async () => await worker.Metric("dishpatch_messages_processed_total", "result=\"postponed\"") >= 1);
+                Assert.Equal(1, queue.Open); // the other receiver is asking
+
+                queue.Stopping();
+                Assert.Equal(0, await worker.Terminate());
+                tries.Add(queue.HandedOut);
+            }
+        }
+
+        // Each stop costs one of the five tries, not two: a good order survives three of them.
+        await Serve();
+        await Eventually.True(async () => await _queues.Depth("kitchen-dlq") + (await Sql($"SELECT order_id::text FROM kitchen.tickets WHERE order_id = '{order}'")).Count == 1);
+        Assert.Equal("tries 1, 1, 1; dead letters 0", $"tries {string.Join(", ", tries)}; dead letters {await _queues.Depth("kitchen-dlq")}");
+        await _queues.Receive("dispatch", Of(order), 1);
+    }
+
+    [Fact]
     public async Task Three_workers_never_do_a_step_twice()
     {
         await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => Serve(speed: 1000)));

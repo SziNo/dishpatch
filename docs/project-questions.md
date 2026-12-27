@@ -1093,3 +1093,34 @@ By its logs. It writes them to standard output, but the kubelet keeps them in fi
 It could be a short network failure. Each pod tolerates it for 300 seconds by default. A deployment can ask for less with `tolerationSeconds`.
 
 </details>
+
+## Repairs after Part B
+
+1. A test fails once in many runs. Why is "run it 50 times" a bad way to find out why?
+
+<details>
+<summary>Answer</summary>
+
+Without a failure you know nothing, and with one you still do not know the order of events. An idea about the order can be forced: hold one side back until the other one has done its step. Then it fails every time, or the idea is wrong.
+
+</details>
+
+2. A worker makes a message visible again and stops. Who could take it?
+
+<details>
+<summary>Answer</summary>
+
+Anybody who is asking at this moment, **also the same process**: its second receiver may still have a request open.
+
+**The trap:** "it is stopping, so it takes nothing". It begins no new receive, but the running one can still bring something.
+
+</details>
+
+3. Why could the smoke test not see the hit in `/metrics`, although it had happened?
+
+<details>
+<summary>Answer</summary>
+
+The page is up to 300 milliseconds old. For Prometheus this does not matter; for a test that looks right after the request it does.
+
+</details>

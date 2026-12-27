@@ -243,3 +243,9 @@ wrong.
 - **Done alone:** which failures of Dishpatch fit the three topics, and the one local run with a changed password.
 - **Unsure:** everything marked "not tried yet". I know the lost node and the eviction only from the documentation.
 - **Good to know:** I expected the customers' requests to fail first. The queue was first: ten messages at once need more connections than are open.
+
+## Repairs after Part B
+
+- **Szino's idea:** do not repeat the test, force the order. It took one run to see what eight runs had not shown.
+- **Corrected:** my idea about the smoke test (Valkey was not connected yet) was wrong. The times in the log did not fit it, and I should have seen that the evening before.
+- **Went wrong:** this mistake in the consumer has been there since B1, and my tests of B1 had only one stop in them.

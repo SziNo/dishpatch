@@ -42,6 +42,14 @@ not_ours() {
   jq -nR --arg service "$service" \
     '[inputs | select((try (fromjson | .service) catch null) != $service)] | length'
 }
+# The metrics page is up to 300 ms old (the exporter keeps its last answer), so one look right after the request is not enough.
+cache_hit() {
+  for _ in 1 2 3 4 5; do
+    grep -q 'dishpatch_cache_operations_total{.*result="hit"' <<<"$(curl -fsS --max-time 5 "$management/metrics")" && return
+    sleep 0.2
+  done
+  return 1
+}
 status() { curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$@" || true; }
 
 hardened=(--read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --memory 256m --cpus 1)
@@ -157,8 +165,7 @@ if [[ "$service" == dishpatch-api ]]; then
   check "/api/version names the version" test -n "$(jq -r '.version // empty' <<<"$version")"
   restaurant=$(curl -fsS --max-time 5 "$http/api/restaurants" | jq -r '.[0].id' || true)
   for _ in 1 2; do curl -fsS --max-time 5 -o /dev/null "$http/api/restaurants/$restaurant/menu" || true; done
-  check "the second menu comes from Valkey, over TLS" grep -q 'dishpatch_cache_operations_total{.*result="hit"' \
-    <<<"$(curl -fsS --max-time 5 "$management/metrics")"
+  check "the second menu comes from Valkey, over TLS" cache_hit
   if [[ -n "$expected_commit" ]]; then
     check "the commit is $expected_commit" test "$(jq -r .commit <<<"$version")" = "$expected_commit"
   fi
